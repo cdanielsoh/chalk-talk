@@ -1,0 +1,13 @@
+{
+  "name": "excalidraw-aws-arch-deps",
+  "private": true,
+  "description": "Runtime dependencies of the excalidraw-aws-arch plugin. bin/setup.mjs installs them into ~/.cache/excalidraw-aws-arch, not here.",
+  "dependencies": {
+    "@excalidraw/excalidraw": "0.18.1",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.64.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "license": "MIT"
+}

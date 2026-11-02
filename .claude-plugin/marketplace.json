@@ -1,0 +1,13 @@
+{
+  "name": "excalidraw-aws-arch",
+  "owner": { "name": "Chanho Soh" },
+  "metadata": { "description": "Local marketplace for the excalidraw-aws-arch plugin." },
+  "plugins": [
+    {
+      "name": "excalidraw-aws-arch",
+      "source": "./",
+      "description": "Draw AWS architecture diagrams in Excalidraw style with official AWS icons.",
+      "version": "0.1.0"
+    }
+  ]
+}

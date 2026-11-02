@@ -1,0 +1,17 @@
+{
+  "name": "excalidraw-aws-arch",
+  "version": "0.1.0",
+  "description": "Draw AWS architecture diagrams in hand-drawn Excalidraw style with the official AWS Architecture Icons. A small layout DSL renders editable .excalidraw files plus PNG/SVG, for slides (transparent, per-part PNGs for PowerPoint Morph builds) or docs.",
+  "author": {
+    "name": "Chanho Soh"
+  },
+  "license": "MIT",
+  "keywords": [
+    "excalidraw",
+    "aws",
+    "architecture",
+    "diagram",
+    "icons",
+    "pptx"
+  ]
+}
