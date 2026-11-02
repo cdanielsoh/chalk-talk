@@ -5,13 +5,15 @@ description: Draw AWS architecture diagrams (and other box-and-arrow technical d
 
 # Draw an architecture diagram in Excalidraw
 
+This skill works in Codex and Claude Code. Resolve `<plugin-root>` from the real path of this `SKILL.md`: the plugin root is two directories above its containing directory, `skills/draw/`. Resolve symlinks before walking up. Claude Code also supplies `${CLAUDE_PLUGIN_ROOT}`. Use the absolute plugin root in the commands below, regardless of the current working directory.
+
 Everything runs from the plugin's `bin/`:
 
 | Command | What it does |
 | --- | --- |
-| `node ${CLAUDE_PLUGIN_ROOT}/bin/setup.mjs` | Once per machine. Installs Excalidraw, Playwright's Chromium and the full AWS icon package into `~/.cache/excalidraw-aws-arch`. Run it whenever `draw.mjs` says a package is missing. `--icons` refreshes only the icon package. |
-| `node ${CLAUDE_PLUGIN_ROOT}/bin/icons.mjs <query> ...` | Finds icon names (`lambda`, `s3`, `"load balancer"`, `nat`). |
-| `node ${CLAUDE_PLUGIN_ROOT}/bin/draw.mjs <spec.mjs> [--out DIR]` | Renders a spec to `<name>.excalidraw` and `<name>.png`, plus `<name>.parts/` when the spec uses parts, and prints lint warnings. |
+| `node "<plugin-root>/bin/setup.mjs"` | Once per machine. Installs Excalidraw, Playwright's Chromium and the full AWS icon package into `~/.cache/excalidraw-aws-arch`. Run it whenever `draw.mjs` says a package is missing. `--icons` refreshes only the icon package. |
+| `node "<plugin-root>/bin/icons.mjs" <query> ...` | Finds icon names (`lambda`, `s3`, `"load balancer"`, `nat`). |
+| `node "<plugin-root>/bin/draw.mjs" <spec.mjs> [--out DIR]` | Renders a spec to `<name>.excalidraw` and `<name>.png`, plus `<name>.parts/` when the spec uses parts, and prints lint warnings. |
 
 The layout API is in [reference/api.md](reference/api.md). The worked example is [examples/agent-on-agentcore.mjs](examples/agent-on-agentcore.mjs): start every new spec from it.
 
@@ -27,7 +29,7 @@ The layout API is in [reference/api.md](reference/api.md). The worked example is
    - Run the secondary flows above or below the main line, so they never cross it.
 5. **Write the spec** (`<name>.mjs`) where the user keeps their diagrams: next to the deck specs or in a `diagrams/` folder. Never inside the plugin.
 6. **Render**, then fix every lint warning. Each one is a real overlap, a text cut by a border, an arrow through a label or icon, or crossing arrows. The rare intended exception, such as an arrow that deliberately passes behind a group title, gets a comment in the spec.
-7. **Look at the PNG** with the Read tool.
+7. **Look at the PNG** with the available image-viewing tool (`view_image` in Codex, `Read` in Claude Code), using the PNG's absolute path.
    - Arrows end about 4 px from the icon edges and their notes sit next to the right arrow.
    - Groups enclose their contents with even margins, and nothing touches a group title.
    - Spacing is consistent and the eye can follow the main flow.

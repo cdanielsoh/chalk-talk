@@ -1,8 +1,8 @@
 # excalidraw-aws-arch
 
-A Claude Code plugin that draws AWS architecture diagrams in hand-drawn [Excalidraw](https://excalidraw.com) style, with the official [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/).
+A plugin for Codex and Claude Code that draws AWS architecture diagrams in hand-drawn [Excalidraw](https://excalidraw.com) style, with the official [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/).
 
-You describe the architecture. Claude then:
+You describe the architecture. The agent then:
 
 1. writes a short layout script;
 2. renders it to an editable `.excalidraw` file and a PNG (SVG if you ask);
@@ -27,6 +27,26 @@ You describe the architecture. Claude then:
 
 Requirements: Node.js 20 or later, `unzip`, and macOS or Linux. Setup downloads about 480 MB, most of it Playwright's headless Chromium and the npm packages.
 
+### Codex
+
+From GitHub:
+
+```bash
+codex plugin marketplace add cdanielsoh/excalidraw-aws-arch
+codex plugin add excalidraw-aws-arch@excalidraw-aws-arch
+```
+
+From a local clone, run these commands from the repository root:
+
+```bash
+codex plugin marketplace add "$PWD"
+codex plugin add excalidraw-aws-arch@excalidraw-aws-arch
+```
+
+Start a new Codex chat after installation. Codex installs a cached copy of the plugin; reinstall after editing a local checkout, then start a new chat.
+
+### Claude Code
+
 From GitHub:
 
 ```bash
@@ -41,7 +61,9 @@ git clone https://github.com/cdanielsoh/excalidraw-aws-arch.git
 ln -s "$PWD/excalidraw-aws-arch" ~/.claude/skills/excalidraw-aws-arch
 ```
 
-Then run the one-time setup. Claude also runs it on first use if needed:
+### Runtime setup
+
+The agent runs the one-time setup on first use if needed. You can also run it yourself from the repository root:
 
 ```bash
 node bin/setup.mjs        # npm packages, Chromium, AWS icon package -> ~/.cache/excalidraw-aws-arch
@@ -51,7 +73,10 @@ Setup installs everything under `~/.cache/excalidraw-aws-arch`, or under `EXCALI
 
 ## Use
 
-Ask Claude for a diagram, for example *"Draw the architecture of this repo's CDK app for a slide"*, or invoke the skill directly with `/excalidraw-aws-arch:draw`.
+Ask Codex or Claude Code for a diagram, for example *"Draw the architecture of this repo's CDK app for a slide"*.
+
+- **Codex:** select `excalidraw-aws-arch:draw` from the `$` skill picker, or include `$excalidraw-aws-arch:draw` in your prompt.
+- **Claude Code:** invoke `/excalidraw-aws-arch:draw`.
 
 The tools can also be run by hand:
 
@@ -83,8 +108,11 @@ See [`skills/draw/reference/api.md`](skills/draw/reference/api.md) for the API, 
 
 | Path | Contents |
 | --- | --- |
-| `.claude-plugin/` | Plugin manifest and a one-plugin marketplace |
-| `skills/draw/` | The skill: `SKILL.md` (workflow and conventions), the API reference and the example |
+| `.codex-plugin/plugin.json` | Codex plugin manifest and display metadata |
+| `.agents/plugins/marketplace.json` | Codex marketplace for local and Git installs |
+| `.claude-plugin/` | Claude Code plugin manifest and a one-plugin marketplace |
+| `skills/draw/` | Shared skill: `SKILL.md` (workflow and conventions), the API reference and the example |
+| `assets/` | Plugin icon for the Codex plugin browser |
 | `bin/` | `setup.mjs`, `draw.mjs`, `icons.mjs` |
 | `lib/` | `diagram.mjs` (layout DSL), `browser-entry.js` (runs in headless Chromium), `harness.mjs`, `lint.mjs`, `icons.mjs`, `home.mjs` |
 | `package.json`, `package-lock.json` | The pinned runtime dependencies that setup installs |

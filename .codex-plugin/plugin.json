@@ -1,0 +1,32 @@
+{
+  "name": "excalidraw-aws-arch",
+  "version": "0.1.0",
+  "description": "Draw AWS architecture diagrams in hand-drawn Excalidraw style with the official AWS Architecture Icons. A small layout DSL renders editable .excalidraw files plus PNG/SVG, for slides (transparent, per-part PNGs for PowerPoint Morph builds) or docs.",
+  "author": {
+    "name": "Chanho Soh"
+  },
+  "license": "MIT",
+  "keywords": [
+    "excalidraw",
+    "aws",
+    "architecture",
+    "diagram",
+    "icons",
+    "pptx"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Excalidraw AWS Architecture",
+    "shortDescription": "Draw AWS architecture diagrams",
+    "longDescription": "Draw AWS architecture diagrams with official AWS icons. Render editable Excalidraw files and PNG/SVG for slides and documents, including English and Korean labels and slide build steps. Runs locally on macOS or Linux with Node.js 20 or later; first use downloads the renderer dependencies, Chromium, and the AWS icon package.",
+    "developerName": "Chanho Soh",
+    "category": "Developer Tools",
+    "capabilities": ["Read", "Write"],
+    "composerIcon": "./assets/icon.svg",
+    "logo": "./assets/icon.svg",
+    "defaultPrompt": [
+      "Draw this repository's AWS architecture for a slide.",
+      "Create an editable AWS architecture diagram for the README."
+    ]
+  }
+}
