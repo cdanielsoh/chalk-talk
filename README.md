@@ -25,7 +25,7 @@ You describe the architecture. The agent then:
 
 ## Install
 
-Requirements: Node.js 20 or later, `unzip`, and macOS or Linux. Setup downloads about 480 MB, most of it Playwright's headless Chromium and the npm packages.
+Requirements: Node.js 20 or later, `unzip`, and macOS or Linux. Building PowerPoint decks (`bin/slides.mjs`, in progress) also needs Python 3.10 or later; setup puts python-pptx in its own venv. Setup downloads about 480 MB, most of it Playwright's headless Chromium and the npm packages.
 
 ### Codex
 
@@ -113,8 +113,8 @@ See [`skills/draw/reference/api.md`](skills/draw/reference/api.md) for the API, 
 | `.claude-plugin/` | Claude Code plugin manifest and a one-plugin marketplace |
 | `skills/draw/` | Shared skill: `SKILL.md` (workflow and conventions), the API reference and the example |
 | `assets/` | Plugin icon for the Codex plugin browser |
-| `bin/` | `setup.mjs`, `draw.mjs`, `icons.mjs` |
-| `lib/` | `diagram.mjs` (layout DSL), `browser-entry.js` (runs in headless Chromium), `harness.mjs`, `lint.mjs`, `icons.mjs`, `home.mjs` |
+| `bin/` | `setup.mjs`, `draw.mjs`, `icons.mjs`, `slides.mjs` (decks; in progress) |
+| `lib/` | `diagram.mjs` (layout DSL), `render.mjs` (spec to PNG and parts), `browser-entry.js` (runs in headless Chromium), `harness.mjs`, `lint.mjs`, `icons.mjs`, `home.mjs`; `slides/build.py` (python-pptx deck writer) |
 | `package.json`, `package-lock.json` | The pinned runtime dependencies that setup installs |
 
 ## AWS icons

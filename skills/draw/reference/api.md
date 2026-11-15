@@ -32,6 +32,7 @@ Coordinates are scene pixels, with y increasing downwards. In the `deck` preset 
 | `pad` | `10` / `16` | Export padding |
 | `svg` | `false` | Also write `.svg` |
 | `lint` | `true` | Print layout warnings |
+| `frames` | none | A count, or an array of frame names: draw the spec once per frame (see "Parts") |
 | `iconSize`, `titleSize`, `subSize`, `textSize`, `noteSize`, `groupTitleSize`, `labelSize` | 56, 18, 16, 18, 16, 18, 18 / 48, 15, 14, 16, 14, 16, 16 | |
 | `flowWidth`, `secondaryWidth`, `strokeWidth`, `groupStrokeWidth` | 2.5, 2, 2, 2 / 2, 1.5, 1.5, 1.5 | |
 
@@ -75,6 +76,7 @@ Names are the official file names without `.svg`. An unknown name fails with sug
 | `d.rect(x, y, w, h, o)` | `o`: `stroke`, `fill`, `fillStyle`, `strokeWidth`, `dashed`, `round` (`false` = square corners), `label` (string or lines), `labelSize`, `labelColor`, `labelAlign`, `valign`, `font`, `opacity`, `roughness`, `under` (draw behind everything) |
 | `d.chip(cx, cy, w, h, label, o)` | Rounded grey chip centred on `(cx, cy)`, for stages, versions and endpoints |
 | `d.marker(x, y, w, h)` | Yellow highlight drawn behind everything |
+| `d.slot(name, x, y, w, h)` | A named region that isn't drawn: where `bin/slides.mjs` places a native chart. The drawing owns the position. |
 | `d.raw(element)` | Any Excalidraw element skeleton, as an escape hatch |
 
 ## Groups
@@ -124,7 +126,9 @@ Service groups use `d.group` with the service's `_32` icon: `{ icon: "Arch_Amazo
 
 ## Parts
 
-`d.part(name)`: everything drawn after the call belongs to `name`. Whatever was drawn before the first call is the part `base`. Each part renders to `<name>.parts/<part>.png`, and `manifest.json` records each part as `{png, x, y, w, h}` in scene pixels.
+`d.part(name)`: everything drawn after the call belongs to `name`. Whatever was drawn before the first call is the part `base`. Each part renders to `<name>.parts/<part>.png`, and `manifest.json` records each part as `{png, x, y, w, h}` in scene pixels, in drawing order (later parts on top).
+
+With `options.frames`, the spec runs once per frame, with `frame` (0-based) and `frames` (the count) in the kit, and writes `<name>.f1`, `<name>.f2`, and so on. A part drawn the same way in two frames renders to an identical PNG wherever it sits, because element ids, and the hand-drawn strokes seeded from them, count within the part. That is what lets PowerPoint's Morph move a piece without flicker. `bin/slides.mjs` turns frames into slides.
 
 ## Constants
 

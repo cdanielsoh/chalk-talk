@@ -4,13 +4,14 @@
 //   2. Playwright's Chromium, in Playwright's usual cache (skipped when it is already there)
 //   3. the full AWS Architecture Icons package from https://aws.amazon.com/architecture/icons/,
 //      flattened to <home>/icons/<original name>.svg
+//   4. python-pptx and its dependencies (lib/slides/requirements.txt) in <home>/venv, for bin/slides.mjs
 // Re-running is cheap: each step is skipped when it is already done. --force redoes them all;
 // --icons refreshes only the icon package (e.g. after AWS publishes a new release).
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { HOME, PLUGIN_ROOT } from "../lib/home.mjs";
+import { HOME, PLUGIN_ROOT, PYTHON, VENV } from "../lib/home.mjs";
 
 const args = new Set(process.argv.slice(2));
 const force = args.has("--force");
@@ -98,9 +99,31 @@ async function installIcons() {
   }
 }
 
+// A venv, so the pinned versions don't touch the system Python. PYTHON=/path/to/python3 picks the interpreter.
+function installPython() {
+  const req = path.join(PLUGIN_ROOT, "lib", "slides", "requirements.txt");
+  const have = path.join(VENV, "requirements.txt");
+  if (!force && fs.existsSync(PYTHON) && fs.existsSync(have) && fs.readFileSync(have, "utf8") === fs.readFileSync(req, "utf8")) {
+    console.log("python-pptx: up to date");
+    return;
+  }
+  console.log(`python-pptx -> ${VENV}`);
+  // Only bin/slides.mjs needs Python: without it, drawing still works, so warn instead of failing.
+  try {
+    if (force) fs.rmSync(VENV, { recursive: true, force: true });
+    if (!fs.existsSync(PYTHON)) run(process.env.PYTHON ?? "python3", ["-m", "venv", VENV]);
+    run(PYTHON, ["-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", req]);
+    fs.copyFileSync(req, have);
+  } catch (e) {
+    console.log(`  skipped: ${e.message.split("\n")[0]}`);
+    console.log("  slides need Python 3.10 or later (set PYTHON=/path/to/python3); drawing works without it");
+  }
+}
+
 if (!onlyIcons) {
   installPackages();
   installChromium();
+  installPython();
 }
 await installIcons();
 console.log("ready");
