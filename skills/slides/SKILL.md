@@ -14,7 +14,7 @@ Drawings use the `draw` skill's layout API ([../draw/reference/api.md](../draw/r
 | `node "<plugin-root>/bin/setup.mjs"` | Once per machine. Installs the drawing tools, the AWS icons and python-pptx (in its own venv). |
 | `node "<plugin-root>/bin/slides.mjs" outline <deck.mjs>` | The story alone: the argument map, then titles, steps, frame lines, tables, takeaways, limits, sources, with the story warnings. Draws nothing. `--blind` leaves out the brief and the argument, for the read-through test. |
 | `node "<plugin-root>/bin/slides.mjs" <deck.mjs> [--motion] [--locale ko]` | Renders every drawing, prints what each Morph transition does, and writes the `.pptx`. `--motion` also writes each transition halfway through. Ends with a count of story, layout, space and Morph warnings. |
-| `node "<plugin-root>/bin/slides.mjs" layouts <template.pptx>` | The template's layouts, and each one's placeholders (idx, box, size), for `options.layouts` and a cover's `fill`. |
+| `node "<plugin-root>/bin/slides.mjs" layouts <template.pptx> [--preview]` | The template's layouts, and each one's placeholders (idx, box, size), for `options.layouts` and a cover's `fill`. `--preview` also renders one slide per layout with its placeholders labelled, to pick layouts by eye. |
 | `node "<plugin-root>/bin/slides.mjs" render <deck.pptx>` | Slide images (`s-01.jpg`, …) and `contact.jpg` of the whole deck through LibreOffice, with the fonts set up so Korean renders. |
 | `node "<plugin-root>/bin/slides.mjs" diff <generated.pptx> <edited.pptx>` | What the user changed by hand: cuts, additions, moves, retitles, takeaway edits. |
 | `node "<plugin-root>/bin/draw.mjs" <scene.mjs>` | One drawing on its own, every frame, with layout warnings. |
@@ -26,6 +26,7 @@ References: [reference/narrative.md](reference/narrative.md) (the story), [refer
 The story comes first and is settled in text, where changing it is cheap. Drawing starts only after the user has seen the outline.
 
 1. **Brief.** Find out who the audience is, what the deck asks them to decide or understand, the language and register, the length, the template, and who presents it (for the cover). Ask only for what you can't infer.
+   - Pick the template's layouts with `slides.mjs layouts <template> --preview`: a cover, a divider, a content layout with a title band, an agenda with a body placeholder, and a closing (which may carry its own art and no title: `deck.closing({ fill })`).
    - Read the user's style before writing anything: `~/.config/excalidraw-aws-arch/style.md`, and `deck-style.md` next to the deck spec if present. They override [reference/style.md](reference/style.md), and their `lint` blocks turn on story checks.
    - Read all of the material, and note each document's date. Where documents disagree, the newest measurement wins and the older figure is history. Take the ask from the latest dated decision or recommendation, not from the oldest overview. Never invent a number.
    - Look for real runs to trace in the scenes: transcripts, logs, tool calls, an evaluated item with its answer. A scene built on a real run convinces; one built on a made-up example has to say so.
@@ -53,7 +54,7 @@ The story comes first and is settled in text, where changing it is cheap. Drawin
    - each takeaway fits on one line;
    - the drawings stay between the step bar and the takeaway, with nothing overlapping, and the text is large enough to read from the back of the room.
 
-   Then give a subagent only the `outline --blind` output and ask it what the deck recommends, and what the two strongest pieces of evidence are. If its answer doesn't match the brief's `ask`, fix the story, not the drawings.
+   Then give a subagent only `<out>.build/text.md` (every word on the slides, drawings and chart values included, without the brief) and ask it what the deck recommends, and what the two strongest pieces of evidence are. If its answer doesn't match the brief's `ask`, fix the story, not the drawings.
 7. **Hand over** the `.pptx` path, the slide count, which scenes are illustrative, and anything you assumed. Morph plays in PowerPoint; LibreOffice and Keynote fall back to a fade, so ask the user to play it in PowerPoint.
 8. **Learn from the user's edits.** When the user comes back with the deck they presented, run `slides.mjs diff <generated.pptx> <edited.pptx>`. Turn the pattern behind the edits, not the individual edits, into rules for their `style.md`, with a `lint` line for any rule the story lint can check ([reference/api.md](reference/api.md#writing-rules)). Propose the rules and write them only after the user agrees.
 

@@ -3,7 +3,7 @@
 //
 //   slides.mjs <deck.mjs> [--out FILE.pptx] [--locale ko] [--no-lint] [--motion]
 //   slides.mjs outline <deck.mjs> [--locale ko] [--blind]   the story only: titles, steps, frame lines, takeaways
-//   slides.mjs layouts <template.pptx>
+//   slides.mjs layouts <template.pptx> [--preview]   layout names and placeholders; --preview renders one slide per layout
 //   slides.mjs render <deck.pptx> [--dpi 100]   slide images and a contact sheet, via LibreOffice
 //   slides.mjs diff <generated.pptx> <edited.pptx>   what was changed by hand, to learn the house style
 //
@@ -28,7 +28,7 @@ import { HOME, PLUGIN_ROOT, PYTHON, SETUP, fail } from "../lib/home.mjs";
 import { openExcalidraw } from "../lib/harness.mjs";
 import { loadSpec, renderSpec, settings, shown } from "../lib/render.mjs";
 import { checkMotion, printTransitions, renderMotion, transitions } from "../lib/slides/motion.mjs";
-import { STYLE, agendaItems, drawingLint, outline, parseRules, storyLint, tableHeight } from "../lib/slides/story.mjs";
+import { STYLE, agendaItems, chartLines, drawingLint, outline, parseRules, storyLint, tableCellWarnings, tableHeight, width } from "../lib/slides/story.mjs";
 
 const BUILD = path.join(PLUGIN_ROOT, "lib", "slides", "build.py");
 
@@ -68,9 +68,11 @@ class Deck {
     this.slides.push({ kind: "section", title, transition: o.transition ?? "fade", ...(o.boxes ? { boxes: o.boxes } : {}) });
   }
 
-  // The last slide: thanks, Q&A or contact details. o: fill, boxes, as for the cover.
+  // The last slide: thanks, Q&A or contact details. o: fill, boxes, as for the cover. The title is
+  // optional (deck.closing({ fill })): many closing layouts carry their own art and no title.
   closing(title, o = {}) {
-    this.slides.push({ kind: "closing", title, transition: o.transition ?? "fade", ...o });
+    if (title && typeof title === "object") [title, o] = [null, title];
+    this.slides.push({ kind: "closing", title: title || null, transition: o.transition ?? "fade", ...o });
   }
 
   // A Morph build: one slide per frame of the scene spec. o: title, steps (the breadcrumb items),
@@ -122,6 +124,7 @@ function parseArgs(argv) {
     else if (a === "--no-lint") flags.lint = false;
     else if (a === "--motion") flags.motion = true;
     else if (a === "--blind") flags.blind = true;
+    else if (a === "--preview") flags.preview = true;
     else if (a === "--out" || a === "--locale" || a === "--dpi") flags[a.slice(2)] = argv[++i];
     else throw new Error(`unknown option ${a}`);
   }
@@ -336,7 +339,8 @@ function writeText(file, plan, drawn) {
       const frames = plan.filter((p) => p.scene !== undefined && p.scene === s.scene).map((p) => p.steps?.desc).filter(Boolean);
       frames.forEach((f, k) => lines.push(`- frame ${k + 1}: ${f}`));
     }
-    for (const t of s.tables ?? []) for (const r of [t.header, ...(t.rows ?? [])].filter(Boolean)) lines.push(`- table: | ${r.join(" | ")} |`);
+    for (const c of chartLines(s)) lines.push(`- ${c}`);
+    for (const t of s.tables ?? []) for (const r of [t.header, ...(t.rows ?? [])].filter(Boolean)) lines.push(`- table: | ${r.map((c) => String(c ?? "").replace(/\n/g, " / ")).join(" | ")} |`);
     const texts = [...new Set((d ?? scene)?.texts ?? [])].map((t) => t.replace(/\n/g, " ")).filter(Boolean);
     if (texts.length) lines.push(`- drawing (${(d ?? scene).spec}): ${texts.join(" / ")}`);
     lines.push("");
@@ -350,7 +354,21 @@ function warnTables(plan, style) {
   let n = 0;
   const takeawayY = { ...STYLE.takeaway, ...(style.takeaway ?? {}) }.y;
   plan.forEach((s, i) => {
+    // Column charts: a category label wider than its column's room gets rotated by the viewer.
+    for (const c of s.charts ?? []) {
+      if ((c.type ?? "column").startsWith("bar") || !c.categories?.length) continue;
+      const room = (c.w * 0.85) / c.categories.length - 8;
+      const wide = c.categories.find((k) => String(k).split("\n").some((line) => width(line, c.font ?? 12) > room));
+      if (wide) {
+        console.log(`  space: slide ${i + 1}: chart "${c.label}": the label "${String(wide).replace(/\n/g, " ")}" is wider than its column, so it'll be drawn slanted: break it with \\n, shorten it, or use a bar chart`);
+        n += 1;
+      }
+    }
     for (const t of s.tables ?? []) {
+      if (t.slot) for (const msg of tableCellWarnings(t)) {
+        console.log(`  space: slide ${i + 1}: ${msg}`);
+        n += 1;
+      }
       const bottom = t.y + tableHeight(t);
       const limitY = s.takeaway ? takeawayY - 8 : 1040;
       if (bottom > limitY) {
@@ -399,7 +417,15 @@ function renderDeck(file, flags) {
 
 async function main() {
   const { flags, inputs } = parseArgs(process.argv.slice(2));
-  if (inputs[0] === "layouts" && inputs.length === 2) return python(["layouts", path.resolve(inputs[1])]);
+  if (inputs[0] === "layouts" && inputs.length === 2) {
+    python(["layouts", path.resolve(inputs[1])]);
+    if (!flags.preview) return null;
+    // One slide per layout, rendered: pick layouts by eye.
+    const out = path.join(HOME, "preview", `${path.basename(inputs[1]).replace(/\.(pptx|potx)$/, "")}-layouts.pptx`);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    python(["preview", path.resolve(inputs[1]), out]);
+    return renderDeck(out, flags);
+  }
   if (inputs[0] === "diff" && inputs.length === 3) return python(["diff", path.resolve(inputs[1]), path.resolve(inputs[2])]);
   if (inputs[0] === "render" && inputs.length === 2) return renderDeck(inputs[1], flags);
   if (inputs[0] === "outline" && inputs.length === 2) {
@@ -409,7 +435,7 @@ async function main() {
     return;
   }
   if (inputs.length !== 1) {
-    console.error("usage: slides.mjs <deck.mjs> [--out FILE.pptx] [--locale ko] [--no-lint] [--motion]  |  outline <deck.mjs> [--blind]  |  layouts <template.pptx>  |  render <deck.pptx> [--dpi 100]  |  diff <generated.pptx> <edited.pptx>");
+    console.error("usage: slides.mjs <deck.mjs> [--out FILE.pptx] [--locale ko] [--no-lint] [--motion]  |  outline <deck.mjs> [--blind]  |  layouts <template.pptx> [--preview]  |  render <deck.pptx> [--dpi 100]  |  diff <generated.pptx> <edited.pptx>");
     process.exit(1);
   }
   await build(inputs[0], flags);

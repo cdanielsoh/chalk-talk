@@ -40,7 +40,7 @@ Pick the arc from the ask. Each arc lists its default slides; drop one only for 
 ## Devices
 
 - **Real names on every card.** A document in a scene is its real file name and tier, a record its real date and value, from the values sheet. A blank card standing in for "a document" reads as generic; the build warns when three or more are blank.
-- **One running example, from a real run.** Trace the same concrete question or request through every option's scene, with the run's own values: the question as asked, the documents it found, the answer it gave. The audience compares mechanisms, not examples. When the material has no run to trace, say so at the outline checkpoint and mark the scene's source as illustrative. When only some chapters have one, keep the same question in all of them: the real run where it exists, the same question marked illustrative where it doesn't.
+- **One running example, from a real run.** Trace the same concrete question or request through every option's scene, with the run's own values: the question as asked, the documents it found, the answer it gave. The audience compares mechanisms, not examples. When the material has no run to trace, say so at the outline checkpoint and mark the scene's source as illustrative. When each chapter has a real run of a different question, use the real runs: a real run beats one shared invented example. Keep one question across chapters only when it is real in most of them.
 - **Same input, two outputs.** A contrast slide where two designs answer the same question differently explains a failure faster than a chart.
 - **A fixed results frame.** Every results slide uses the same chart slot, legend and colours, so the eye goes straight to what changed.
 - **Build up to the winner.** Present the weaker options first. The winner's chapter then answers the questions the earlier ones raised.
@@ -56,7 +56,7 @@ Pick the arc from the ask. Each arc lists its default slides; drop one only for 
 - **Frame lines** say what changes in that frame, in the order the audience sees it.
 - **No speaker notes.** If the presenter would have to say it, put it on the slide or cut it.
 - **Sources** on every slide with a number: the run, the dataset, the date. The source line holds about 50 Hangul or 90 Latin characters: name the dataset, n and date ("고난도 253문항, Opus 채점, 2026-11-09"), not the file or section.
-- **Derived figures** (a difference, a sum, a figure computed from two results) say so on the slide ("유도값", "derived"), with what they're derived from in the source.
+- **Derived figures** say so on the slide ("계산값", "derived"), with what they come from in the source: a figure computed across tests, or a gap measured on one setup applied to another. A plain difference of two numbers the slide shows ("0.27 높습니다") needs no label.
 
 ## Consistency
 
@@ -75,7 +75,7 @@ The story lint checks what a program can: a metric in a takeaway that isn't in t
 - Spend the slides saved on the explainers: how it works, how it fails, why it can be trusted.
 - Leave out the appendix unless the user asks for one.
 - Merge two slides that make the same point.
-- When over budget, cut whole slides rather than shrinking text.
+- When over budget, cut whole slides rather than shrinking text, and cut inside chapters before cutting a chapter: a scene to two frames, a side test to a panel line, two results slides to one. Every option on the options slide keeps its chapter (its divider, a scene of how it works, its results slide); an option the audience saw listed and then never explained reads as hidden.
 
 ## The read-through test
 

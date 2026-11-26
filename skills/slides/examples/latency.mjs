@@ -23,6 +23,6 @@ export default function (d, { t, C }) {
     [t("Sign-in and memory are noise", "로그인과 메모리는 미미"), t("under 0.1 s each", "각각 0.1초 미만")],
   ]) {
     d.text(1315, top, head, { size: 22, bold: true });
-    top = d.text(1315, top + 34, body, { size: 20, color: C.sub }).bottom + 34;
+    top = d.text(1315, top + 34, body, { size: 20, color: C.sub }).bottom + 100;
   }
 }

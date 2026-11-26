@@ -6,6 +6,7 @@
   build.py boxes <template|-> <layouts>   title and text boxes per slide role, as JSON, for the story lint
   build.py diff <generated> <edited>      what was changed by hand, as Markdown
   build.py contact <out.jpg> <img>...     a contact sheet of slide images
+  build.py preview <template> <out.pptx>  one slide per layout, placeholders labelled
 
 Plan: {"out", "template" (null: python-pptx's blank deck, widened to 16:9), "eaFont", "layouts": {role: name},
 "style": {...}, "slideNumbers" (true), "slides": [slide, ...]}. A slide: {"kind": "content" | "section" |
@@ -682,6 +683,36 @@ def list_layouts(template):
                 print(f"      {ph.placeholder_format.idx:>3} {t:<13} x {b['x']}, y {b['y']}, {b['w']}x{b['h']}, {b['pt']:g} pt")
 
 
+def preview(template, out):
+    """One slide per layout of the template's first master, each placeholder showing its idx, type and
+    size, and the layout's name in its title, to pick layouts by eye (slides.mjs layouts --preview)."""
+    prs = Presentation(template)
+    ids = prs.slides._sldIdLst
+    for sld in list(ids):
+        prs.part.drop_rel(sld.rId)
+        ids.remove(sld)
+    master = prs.slide_masters[0]
+    px = prs.slide_width / 1920
+    for layout in master.slide_layouts:
+        slide = prs.slides.add_slide(layout)
+        named = False
+        for ph in slide.placeholders:
+            t = str(ph.placeholder_format.type).split(" ")[0].lower()
+            if not ph.has_text_frame:
+                continue
+            label = f"{ph.placeholder_format.idx} {t} · {ph_font_pt(ph, master):g} pt"
+            if ph.placeholder_format.type in TITLES:
+                ph.text_frame.text = f"{layout.name}  ({label})"
+                named = True
+            else:
+                ph.text_frame.text = label
+        if not named:
+            tb = slide.shapes.add_textbox(Emu(round(40 * px)), Emu(round(10 * px)), Emu(round(1840 * px)), Emu(round(40 * px)))
+            tb.text_frame.text = f"{layout.name}  (no title placeholder)"
+            tb.text_frame.paragraphs[0].runs[0].font.size = Pt(14)
+    prs.save(out)
+
+
 def contact(out, images, cols=6):
     """A contact sheet: the slide images in a grid, numbered, for one look at the whole deck."""
     from PIL import Image, ImageDraw
@@ -812,6 +843,9 @@ def main(argv):
         return
     if len(argv) == 4 and argv[1] == "boxes":
         print(json.dumps(role_boxes(None if argv[2] == "-" else argv[2], json.loads(argv[3]))))
+        return
+    if len(argv) == 4 and argv[1] == "preview":
+        preview(argv[2], argv[3])
         return
     if len(argv) >= 4 and argv[1] == "contact":
         contact(argv[2], argv[3:])

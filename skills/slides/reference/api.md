@@ -50,7 +50,7 @@ Paths in the spec are relative to the spec file.
 | `deck.section(title, o)` | 1 | A chapter divider. Fade by default (`o.transition`), so the motion stops between chapters. |
 | `deck.scene(spec, o)` | one per frame | A Morph build of a draw spec with `options.frames`. `o.steps`: the breadcrumb items, one per frame; the frame's item is highlighted. `o.frames`: one line per frame saying what changes. Also `point`, `title`, `takeaway`, `limit`, `source`, `charts`, `tables`, `params`, `transition`. |
 | `deck.slide(o)` | 1 | A content, results or table slide. `o.draw`: a draw spec without frames, whose parts (or whole drawing) become pictures. `o.params`: passed to the drawing as `params` in its kit. `o.charts`: native charts; `o.tables`: native tables. Also `point`, `title`, `takeaway`, `limit`, `source`, `transition` (`"morph"` by default). |
-| `deck.closing(title, o)` | 1 | The last slide: thanks, Q&A or contact details. `o.fill` as for the cover. |
+| `deck.closing(title, o)` | 1 | The last slide: thanks, Q&A or contact details. `o.fill` as for the cover. The title is optional: `deck.closing({ fill })` for a layout that carries its own art and has no title placeholder. |
 
 The cover, section, agenda and closing also take `boxes` (`{ title: { x, y, w, h, pt }, subtitle: {...}, <idx>: {...} }`), which the fit check uses in place of the template's boxes, for a title broken over two lines in a widened box.
 
@@ -124,7 +124,7 @@ The story lint always checks structure, fit, identifiers and numbers:
 - **Identifiers:** snake_case, camelCase, file names, function calls, item ids (`Q096`) and option codes (`A1`) in titles, takeaways, limits, frame lines and steps.
 - **Numbers:** a metric (`0.87`, `1.00`) in a results slide's title, takeaway or limit that isn't one of its chart's values, nor the difference of two; a metric in a table that no chart in the deck shows (unless the cell says it's derived: 유도값, 추정, derived); a chart whose values all sit at the ceiling, within 8% of each other (show tiles instead).
 - **Evidence:** a claim with more than one results slide; more than three table slides.
-- **Drawings and tables:** the writing rules below run on the text inside drawings and table cells too (all but the title, register, parenthesis and identifier rules), and the layout lint flags an empty box or three or more blank cards on a drawing's last frame.
+- **Drawings and tables:** the writing rules below run on the text inside drawings and table cells too (all but the title, register, parenthesis and identifier rules). The layout lint flags, on a drawing's last frame, an empty box, a big box whose lower 40% is blank, and three or more blank cards. The build flags a table cell that wraps with one short word alone, and a column chart's category label wider than its column (viewers slant it).
 
 The rest are the user's: a style file turns them on in a `lint` block, one rule per line (`-rule` turns one off):
 
@@ -165,7 +165,7 @@ Sources aren't checked: they are references, not prose.
 - `<out>.build/motion/NN-MM.png` (with `--motion`): each Morph transition halfway, at half size. Matched pieces sit at their midpoint, crossfades show both images at half opacity, entering and leaving pieces are half transparent, and each move is drawn from its start (dashed orange) to its end (solid green).
 
 - `<out>.build/render/` (with `slides.mjs render`): `s-01.jpg`, … and `contact.jpg`, through LibreOffice.
-- `<out>.build/text.md`: every word on every slide, drawings and tables included, for the fact and language checks.
+- `<out>.build/text.md`: every word on every slide, drawings, tables and chart values included, for the fact and language checks and the final read-through. The outline lists chart values too.
 
 Every build prints the story warnings, the `space` warnings, then one line per Morph transition: what `holds`, `moves`, `crossfades`, `enters` and `leaves`. It warns, from the pixels of each piece:
 - when a moving piece runs over pieces that stay on the slide (thin lines such as group borders don't count, nor pieces it's drawn under; several crossing at once get one note: a gather or shuffle is usually deliberate);
