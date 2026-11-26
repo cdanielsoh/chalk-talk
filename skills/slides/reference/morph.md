@@ -1,0 +1,63 @@
+# Morph moves
+
+## How Morph decides
+
+- Morph runs on a slide whose transition is Morph, between it and **the slide just before it**. Nothing carries across a slide in between: two results slides with the same chart, separated by a scene, don't animate.
+- It matches objects by name. Names starting with `!!` are matched exactly; `slides.mjs` names every picture, chart and text box that way.
+- A matched object animates from its old position, size and rotation to the new ones. If its image or text changed, it crossfades while it moves. An unmatched object fades in or out.
+- Movement is a straight line, and the slide's z-order applies during the move.
+- Morph plays in PowerPoint. LibreOffice and Keynote show the fade fallback.
+
+So a scene is a set of named pieces on a stage, and every frame says where each piece is and what it looks like.
+
+## What the eye follows
+
+A scene works when the audience can watch the step happen, with no reading needed. The eye follows motion, so the story has to be carried by what moves.
+
+1. **Follow one object.** Pick the thing the scene is about (the request, the document, the probe, the history being built) and let it travel through the process. The other pieces are the stage it passes.
+2. **Show state changes as shapes, not words:** filling up, rising out of a source, splitting, getting stamped, dropping into a bin. A box whose paragraph is rewritten is not a state change the audience can see.
+3. **Give space a meaning.** The process reads left to right, in the order the steps happen. A boundary the story depends on (what the system sees and what only the evaluator sees; inside the account and outside) is a visible line, with each side keeping its own pieces.
+4. **At most one new short label per frame.** The explanation goes in the frame line under the step bar. Names (models, services) are small badges on the pieces, not headlines.
+5. **Bring compared things together.** When the point is a comparison (the evidence and the reply, before and after), carry one next to the other. Plan the layout so that path is clear; don't drop the carry because its path crosses a box.
+
+Two scenes that fail these, both from a real deck:
+
+- **The table that rewrites itself.** Columns for "writes", "checks" and "pass rules" stay in place while their text changes every frame. Each transition is a crossfade of three paragraphs: a slide swap with extra steps. The thing being built hardly changes, and the scene's point turns up only in the last frame, as text. Instead: let the artifact (the history) be the stage and change visibly at each step, and let one probe travel through the checks.
+- **The scattered workflow.** The input sits top left, the reference material top right, the reply in the middle and the verdict bottom left. The deciding evidence stays pinned in a corner far from the reply it disproves. Instead: lay the steps out left to right, draw the boundary between what the system sees and what the evaluator holds, and carry the evidence next to the reply.
+
+`slides.mjs` warns when most matched pieces change in place and little moves ("reads like a slide swap"). The layout problems it can't see; check them in the storyboard.
+
+## The moves
+
+Pick the move from what the audience should understand, not from what looks lively. Every move in a scene should mean something.
+
+| To show | Move | In the scene spec |
+| --- | --- | --- |
+| What stays the same: the system, the workbench, the frame of reference | **Hold**: same part, drawn the same, same place | Draw the part identically in every frame. The step bar and takeaway hold by themselves. |
+| Where something comes from | **Emerge from source**: the piece waits hidden under its source, then flies out | In the earlier frame, draw the piece at the source's position before the source (so it's under it), with `d.part(name, { hidden: true })`. In the next frame, draw it where it lands. |
+| An operation: filtering, sorting, indexing, grouping | **Rearrange**: the same pieces move to a new layout | Same parts, new coordinates: a pile becomes a grid, a grid becomes a row. |
+| A state change: opened, checked, dimmed, updated | **Change state**: same name, new look | Keep the part name and draw the new look (an opened card, a dimmed copy, new text). Morph crossfades it, and resizes it if the size changed. |
+| The evidence behind an answer | **Carry**: the deciding piece travels to where it's used | Same part, from where it was found to the answer card. |
+| Elimination | **Leave**: pieces that drop out | Don't draw them in the next frame. Dim them one frame earlier if the audience should see which ones lose. |
+| A new actor | **Enter** | Draw it from the frame where the story needs it. Prefer entering next to what it connects to. |
+| Where the audience is in a process | **Progress**: the step bar | `steps` on the scene; the frame's step is highlighted. Keep one step per frame. |
+| Results that build up | **Chart build-up** | Adjacent slides with the same chart name: the categories or series grow from slide to slide. Only adjacent slides animate. |
+
+A good scene uses three or four kinds of move and runs 2–6 frames. Start from a frame that already shows the stage, so the first change is the story's first step.
+
+## Making it work
+
+- **Held pieces must be pixel-identical.** Draw them with the same calls and text in every frame. Element ids count within the part, so other parts don't disturb a held one. If the Morph summary says a piece "crossfades" when it should hold, something in it differs between frames.
+- **One part per moving piece.** Morph moves pictures, and each part is one picture. Anything that moves on its own needs its own part; anything that only ever moves together can share one.
+- **Z-order is drawing order.** Later parts sit on top, in every frame. To hide a piece under its source, draw it first.
+- **Mind long flights.** A piece that crosses the slide passes over whatever lies between. `slides.mjs` warns past 900 px; look at the `--motion` picture and move the start, the end or the route (for example, land the piece above an icon row, not across it).
+- **Arrows belong to a part.** An arrow drawn after `d.part("tools")` comes and goes with the tools. Put a connector in the part that appears last of the two it joins.
+- **Names are scoped by drawing.** Pictures are named `!!<spec>_<part>`, so two scenes can both have a `bench` without matching each other. To carry a piece across two scenes, draw both in one spec.
+- **Section dividers fade.** Use them between chapters so the motion stops.
+
+## Checking
+
+1. Before drawing: the storyboard comment at the top of the scene spec, one line per frame and piece.
+2. After `draw.mjs`: every frame's PNG, and no layout warnings outside hidden parts.
+3. After `slides.mjs --motion`: the Morph summary matches the storyboard line by line, and each `motion/` picture shows clear paths.
+4. In PowerPoint: play the scene once at full speed.

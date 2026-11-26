@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Write a .pptx from the deck plan that bin/slides.mjs makes, or list a template's layouts.
 
-  build.py <plan.json>          -> plan["out"]
-  build.py layouts <template>   layout names and their placeholders
+  build.py <plan.json>                    -> plan["out"]
+  build.py layouts <template>             layout names and their placeholders
+  build.py diff <generated> <edited>      what was changed by hand, as Markdown
 
-Plan: {"out", "template" (null: python-pptx's blank deck at 16:9), "eaFont", "layouts": {role: name},
+Plan: {"out", "template" (null: python-pptx's blank deck, widened to 16:9), "eaFont", "layouts": {role: name},
 "style": {...}, "slides": [slide, ...]}. A slide: {"kind": "content" | "section", "title",
 "transition": "morph" | "fade" | null, "steps": {"items", "active", "desc"} | null,
 "pictures": [{"name", "png", "x", "y", "w", "h"}], "charts": [chart, ...], "takeaway", "limit", "source"}.
@@ -22,6 +23,7 @@ from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION
+from pptx.enum.shapes import PP_PLACEHOLDER
 from pptx.enum.text import PP_ALIGN
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.util import Emu, Pt
@@ -53,6 +55,7 @@ STYLE = {
     "chart": {"ink": "1E1E1E", "axis": "CED4DA", "gap": 55, "overlap": -10, "palette": ["74C0FC", "1971C2", "2F9E44", "F08C00", "9C36B5"]},
 }
 LAYOUTS = {"content": "Title Only", "section": "Section Header"}
+TITLES = (PP_PLACEHOLDER.TITLE, PP_PLACEHOLDER.CENTER_TITLE)
 
 
 def rgb(h):
@@ -92,6 +95,40 @@ def set_east_asian_font(prs, typeface):
         theme._blob = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
 
 
+def widen(prs):
+    """python-pptx's blank deck is 4:3. Make it 16:9 and stretch the master's and layouts' shapes
+    horizontally to match, so titles and placeholders span the wider slide."""
+    k = 12192000 / prs.slide_width
+    prs.slide_width, prs.slide_height = Emu(12192000), Emu(6858000)
+    master = prs.slide_masters[0]
+    for part in [master] + list(master.slide_layouts):
+        for xfrm in part._element.iter(f"{{{A}}}xfrm"):
+            off, ext = xfrm.find("a:off", NS), xfrm.find("a:ext", NS)
+            if off is not None:
+                off.set("x", str(round(int(off.get("x")) * k)))
+            if ext is not None:
+                ext.set("cx", str(round(int(ext.get("cx")) * k)))
+    # Content titles: a left-aligned 36 pt band at the top (y 40-140 px), clear of the step bar at 158.
+    px = 12192000 / 1920
+    for ph in master.placeholders:
+        if ph.placeholder_format.type == PP_PLACEHOLDER.TITLE:
+            ph.left, ph.top, ph.width, ph.height = Emu(round(89 * px)), Emu(round(40 * px)), Emu(round(1742 * px)), Emu(round(100 * px))
+    style = master._element.find("p:txStyles/p:titleStyle/a:lvl1pPr", NS)
+    if style is not None:
+        style.set("algn", "l")
+        rpr = style.find("a:defRPr", NS)
+        if rpr is not None:
+            rpr.set("sz", "3600")
+    for layout in master.slide_layouts:
+        if layout.name in ("Title Slide", "Section Header"):
+            continue
+        for ph in layout.placeholders:
+            if ph.placeholder_format.type == PP_PLACEHOLDER.TITLE:
+                xfrm = ph._element.spPr.find("a:xfrm", NS)
+                if xfrm is not None:
+                    ph._element.spPr.remove(xfrm)  # inherit the master's title band
+
+
 class Builder:
     def __init__(self, plan):
         self.plan = plan
@@ -99,7 +136,7 @@ class Builder:
         template = plan.get("template")
         self.prs = Presentation(template) if template else Presentation()
         if not template:
-            self.prs.slide_width, self.prs.slide_height = Emu(12192000), Emu(6858000)
+            widen(self.prs)
         # Drop the template's own slides; masters, layouts, theme and embedded fonts stay.
         ids = self.prs.slides._sldIdLst
         for sld in list(ids):
@@ -260,9 +297,108 @@ def list_layouts(template):
             print(f"  {layout.name}" + (f"  [{phs}]" if phs else ""))
 
 
+def read_deck(path):
+    """Per slide: title, takeaway and limit (the !!takeaway box's two paragraphs), frame line, the
+    names of its "!!" objects, and whether it has speaker notes."""
+    out = []
+    for slide in Presentation(path).slides:
+        info = {"title": "", "takeaway": "", "limit": "", "desc": "", "names": set(), "notes": False}
+        for sh in slide.shapes:
+            if sh.is_placeholder and sh.placeholder_format.type in TITLES and sh.has_text_frame:
+                info["title"] = " ".join(sh.text_frame.text.split())
+            if sh.name.startswith("!!"):
+                info["names"].add(sh.name)
+            if sh.name == "!!takeaway" and sh.has_text_frame:
+                paras = [" ".join(p.text.split()) for p in sh.text_frame.paragraphs if p.text.strip()]
+                info["takeaway"] = paras[0] if paras else ""
+                info["limit"] = paras[1] if len(paras) > 1 else ""
+            if sh.name == "!!steps_desc" and sh.has_text_frame:
+                info["desc"] = " ".join(sh.text_frame.text.split())
+        if slide.has_notes_slide and slide.notes_slide.notes_text_frame.text.strip():
+            info["notes"] = True
+        out.append(info)
+    return out
+
+
+def match(gen, edt):
+    """Pair edited slides with generated ones: shared object names first, then title and text."""
+    from difflib import SequenceMatcher
+
+    def score(g, e):
+        names = len(g["names"] & e["names"] - {"!!takeaway", "!!steps", "!!steps_desc"}) / max(1, len(g["names"] | e["names"]))
+        text = SequenceMatcher(None, g["title"] + " " + g["desc"], e["title"] + " " + e["desc"]).ratio()
+        return 0.6 * names + 0.4 * text
+    pairs = sorted(((score(g, e), gi, ei) for gi, g in enumerate(gen) for ei, e in enumerate(edt)), reverse=True)
+    used_g, used_e, m = set(), set(), {}
+    for sc, gi, ei in pairs:
+        if sc < 0.35 or gi in used_g or ei in used_e:
+            continue
+        used_g.add(gi)
+        used_e.add(ei)
+        m[ei] = gi
+    # A slide with little to match on (a retitled section divider) still pairs up when both its
+    # neighbours did: edited e-1, e+1 matched to generated g-1, g+1.
+    for ei in range(len(edt)):
+        if ei in m or ei - 1 not in m or ei + 1 not in m:
+            continue
+        g = m[ei - 1] + 1
+        if m[ei + 1] == g + 1 and g not in m.values():
+            m[ei] = g
+    return m
+
+
+def diff(gen_path, edt_path):
+    gen, edt = read_deck(gen_path), read_deck(edt_path)
+    m = match(gen, edt)
+    print(f"# Hand edits: {len(gen)} generated slides -> {len(edt)} presented\n")
+    cut = [i for i in range(len(gen)) if i not in m.values()]
+    if cut:
+        print("## Cut")
+        for i in cut:
+            print(f"- {i + 1}. {gen[i]['title'] or '(no title)'}")
+        print()
+    added = [i for i in range(len(edt)) if i not in m]
+    if added:
+        print("## Added")
+        for i in added:
+            print(f"- {i + 1}. {edt[i]['title'] or '(no title)'}")
+        print()
+    # Moved: matched slides outside the longest run that kept its order.
+    order = [m[i] for i in sorted(m)]
+    best = []
+    for k, g in enumerate(order):
+        run = max((b for b in best if b[-1] < g), key=len, default=[])
+        best.append(run + [g])
+    keep = set(max(best, key=len, default=[]))
+    moved = [g for g in order if g not in keep]
+    if moved:
+        print("## Moved")
+        for g in moved:
+            e = next(ei for ei, gi in m.items() if gi == g)
+            print(f"- {gen[g]['title']}: {g + 1} -> {e + 1}")
+        print()
+    rows = {"Titles": [], "Takeaways": [], "Limit lines": [], "Frame lines": []}
+    for ei, gi in sorted(m.items()):
+        g, e = gen[gi], edt[ei]
+        for key, field in (("Titles", "title"), ("Takeaways", "takeaway"), ("Limit lines", "limit"), ("Frame lines", "desc")):
+            if g[field] != e[field] and (g[field] or e[field]):
+                rows[key].append(f"- {ei + 1}: {g[field] or '(none)'}\n  -> {e[field] or '(removed)'}")
+    for key, items in rows.items():
+        if items:
+            print(f"## {key} ({len(items)} changed)")
+            print("\n".join(items))
+            print()
+    print("## Counts")
+    for label, f in (("speaker notes", "notes"), ("limit lines", "limit"), ("takeaways", "takeaway")):
+        print(f"- {label}: {sum(1 for s in gen if s[f])} -> {sum(1 for s in edt if s[f])}")
+
+
 def main(argv):
     if len(argv) == 3 and argv[1] == "layouts":
         list_layouts(argv[2])
+        return
+    if len(argv) == 4 and argv[1] == "diff":
+        diff(argv[2], argv[3])
         return
     if len(argv) != 2:
         raise SystemExit(__doc__)

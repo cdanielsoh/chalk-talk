@@ -73,10 +73,12 @@ Override any of these in `export const options` or on the command line, for exam
 
 ## Slides and Morph builds
 
+- **Whole decks:** to build slides, a Morph scene across several frames, or a results slide with a chart, use the `slides` skill. It writes the `.pptx` from these drawings.
 - **Placement:** in the `deck` preset, scene coordinates are slide pixels. Place each PNG at its manifest `x, y, w, h`. One px is 6350 EMU, and 1920 px is 13.333 in.
 - **Morph builds:** split the drawing with `d.part("name")`, one call per build step. Whatever is drawn before the first call is the part `base`.
   - Each part renders on its own to `<name>.parts/<part>.png`, and `<name>.parts/manifest.json` records its offset.
   - Put the parts on successive slides, keeping each shape's name the same from slide to slide, and give the slides a Morph transition. Parts are drawn with the same strokes as the full drawing, so a finished build matches it.
+  - For pieces that move between slides, draw one spec with `options.frames` (see [reference/api.md](reference/api.md#parts)): a part drawn the same way renders identically in every frame.
 - **Other generators:** projects that write Excalidraw skeleton JSON in another language, such as Python helpers that emit `{pad, components: {name: [elements]}, files}`, render with `draw.mjs components.json --out <dir>/render`.
   - Each component renders at its own scene coordinates to `<name>.png|.svg|.excalidraw`, and `manifest.json` records `{png, x, y, w, h}` per component for the slide builder to place.
   - Lint is off in this mode; turn it on with `--lint`.

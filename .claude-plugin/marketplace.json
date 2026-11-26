@@ -6,8 +6,8 @@
     {
       "name": "excalidraw-aws-arch",
       "source": "./",
-      "description": "Draw AWS architecture diagrams in Excalidraw style with official AWS icons.",
-      "version": "0.1.0"
+      "description": "Draw AWS architecture diagrams in Excalidraw style with official AWS icons, and build Morph slide decks from them.",
+      "version": "0.2.0"
     }
   ]
 }

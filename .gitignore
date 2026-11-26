@@ -1,3 +1,5 @@
 node_modules/
 .DS_Store
 skills/draw/examples/out/
+skills/slides/examples/out/
+__pycache__/

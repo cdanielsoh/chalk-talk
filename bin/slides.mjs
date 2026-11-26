@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Build a PowerPoint deck from a deck spec, or list a template's layouts.
 //
-//   slides.mjs <deck.mjs> [--out FILE.pptx] [--locale ko] [--no-lint]
+//   slides.mjs <deck.mjs> [--out FILE.pptx] [--locale ko] [--no-lint] [--motion]
+//   slides.mjs outline <deck.mjs> [--locale ko]   the story only: titles, steps, frame lines, takeaways
 //   slides.mjs layouts <template.pptx>
+//   slides.mjs diff <generated.pptx> <edited.pptx>   what was changed by hand, to learn the house style
 //
 // A deck spec is an ES module without imports (see skills/slides/reference/api.md):
 //
@@ -15,12 +17,16 @@
 // A scene is a draw spec with options.frames, rendered once per frame on the 1920x1080 deck canvas.
 // Each part becomes a picture named "!!<scene>_<part>" at the part's place, so PowerPoint's Morph
 // moves, resizes or crossfades it from frame to frame. Renders go to <out>.build/, next to the deck.
+// Every build prints the story warnings and what each Morph transition does; --motion also writes
+// each transition halfway through to <out>.build/motion/.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { PLUGIN_ROOT, PYTHON, SETUP, fail } from "../lib/home.mjs";
 import { openExcalidraw } from "../lib/harness.mjs";
 import { loadSpec, renderSpec, settings, shown } from "../lib/render.mjs";
+import { printTransitions, renderMotion, transitions } from "../lib/slides/motion.mjs";
+import { outline, storyLint } from "../lib/slides/story.mjs";
 
 const BUILD = path.join(PLUGIN_ROOT, "lib", "slides", "build.py");
 
@@ -64,8 +70,8 @@ class Deck {
 // A rendered frame's pictures: each part as "!!<spec>_<part>", or the whole drawing as "!!<spec>".
 const pictures = (f) =>
   f.manifest
-    ? Object.entries(f.manifest).map(([part, m]) => ({ name: `!!${f.name}_${part}`, png: path.resolve(m.png), x: m.x, y: m.y, w: m.w, h: m.h }))
-    : [{ name: `!!${f.name}`, png: path.resolve(f.whole.png), x: f.whole.x, y: f.whole.y, w: f.whole.w, h: f.whole.h }];
+    ? Object.entries(f.manifest).map(([part, m]) => ({ name: `!!${f.name}_${part}`, label: part, png: path.resolve(m.png), x: m.x, y: m.y, w: m.w, h: m.h }))
+    : [{ name: `!!${f.name}`, label: f.name, png: path.resolve(f.whole.png), x: f.whole.x, y: f.whole.y, w: f.whole.w, h: f.whole.h }];
 
 // Native charts, placed in a slot of the drawing or at explicit pixels. The name is what Morph
 // matches, so a chart that keeps its name on adjacent slides animates from one to the next.
@@ -78,7 +84,7 @@ function charts(list, slots, where) {
     }
     if (!c.categories?.length || !c.series?.length) throw new Error(`${where}: chart "${c.name ?? c.slot}" needs categories and series`);
     const { slot, ...rest } = c;
-    return { ...rest, name: `!!${c.name ?? slot}`, x: at.x, y: at.y, w: at.w, h: at.h };
+    return { ...rest, name: `!!${c.name ?? slot}`, label: c.name ?? slot, x: at.x, y: at.y, w: at.w, h: at.h };
   });
 }
 
@@ -89,25 +95,38 @@ function parseArgs(argv) {
     const a = argv[i];
     if (!a.startsWith("--")) inputs.push(a);
     else if (a === "--no-lint") flags.lint = false;
+    else if (a === "--motion") flags.motion = true;
     else if (a === "--out" || a === "--locale") flags[a.slice(2)] = argv[++i];
     else throw new Error(`unknown option ${a}`);
   }
   return { flags, inputs };
 }
 
-async function build(input, flags) {
+// Runs the deck spec: its slides, without rendering anything.
+async function story(input, flags) {
   const mod = await loadSpec(input);
   if (typeof mod.default !== "function") throw new Error(`${input}: export default function (deck, kit) { ... }`);
   const o = mod.options ?? {};
-  const dir = path.dirname(path.resolve(input));
-  const at = (p) => (p ? path.resolve(dir, p) : null);
   const locale = flags.locale ?? o.locale ?? "en";
-  const out = path.resolve(flags.out ?? at(o.out) ?? path.join(dir, `${path.basename(input).replace(/\.m?js$/, "")}.pptx`));
-  const work = out.replace(/\.pptx$/, "") + ".build";
-
   const deck = new Deck(locale);
   await mod.default(deck, { t: deck.t.bind(deck), locale });
   if (deck.slides.length === 0) throw new Error(`${input}: the deck has no slides`);
+  return { o, brief: mod.brief ?? null, locale, deck };
+}
+
+const warnStory = (deck, brief, locale) => {
+  for (const w of storyLint(deck.slides, { brief, locale })) console.log(`  story: ${w}`);
+};
+
+async function build(input, flags) {
+  const { o, brief, locale, deck } = await story(input, flags);
+  const dir = path.dirname(path.resolve(input));
+  const at = (p) => (p ? path.resolve(dir, p) : null);
+  // "{locale}" in options.out or --out becomes the locale, so each language gets its own deck.
+  const named = (flags.out ? path.resolve(flags.out) : at(o.out)) ?? path.join(dir, `${path.basename(input).replace(/\.m?js$/, "")}.pptx`);
+  const out = named.replaceAll("{locale}", locale);
+  const work = out.replace(/\.pptx$/, "") + ".build";
+  warnStory(deck, brief, locale);
 
   const plan = [];
   let session = null;
@@ -160,6 +179,13 @@ async function build(input, flags) {
         });
       }
     }
+    const moves = transitions(plan);
+    printTransitions(moves);
+    if (flags.motion && moves.length) {
+      session ??= await openExcalidraw({ scale: 1 });
+      const files = await renderMotion(session.page.context().browser(), moves, path.join(work, "motion"));
+      console.log(`  ${files.length} transition(s) halfway -> ${shown(path.dirname(files[0]))}/`);
+    }
   } finally {
     await session?.close();
   }
@@ -175,8 +201,14 @@ async function build(input, flags) {
 async function main() {
   const { flags, inputs } = parseArgs(process.argv.slice(2));
   if (inputs[0] === "layouts" && inputs.length === 2) return python(["layouts", path.resolve(inputs[1])]);
+  if (inputs[0] === "diff" && inputs.length === 3) return python(["diff", path.resolve(inputs[1]), path.resolve(inputs[2])]);
+  if (inputs[0] === "outline" && inputs.length === 2) {
+    const { brief, locale, deck } = await story(inputs[1], flags);
+    console.log(outline(deck.slides, brief));
+    return warnStory(deck, brief, locale);
+  }
   if (inputs.length !== 1) {
-    console.error("usage: slides.mjs <deck.mjs> [--out FILE.pptx] [--locale ko] [--no-lint]  |  slides.mjs layouts <template.pptx>");
+    console.error("usage: slides.mjs <deck.mjs> [--out FILE.pptx] [--locale ko] [--no-lint] [--motion]  |  outline <deck.mjs>  |  layouts <template.pptx>  |  diff <generated.pptx> <edited.pptx>");
     process.exit(1);
   }
   await build(inputs[0], flags);

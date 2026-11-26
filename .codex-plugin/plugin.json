@@ -1,7 +1,7 @@
 {
   "name": "excalidraw-aws-arch",
-  "version": "0.1.0",
-  "description": "Draw AWS architecture diagrams in hand-drawn Excalidraw style with the official AWS Architecture Icons. A small layout DSL renders editable .excalidraw files plus PNG/SVG, for slides (transparent, per-part PNGs for PowerPoint Morph builds) or docs.",
+  "version": "0.2.0",
+  "description": "Draw AWS architecture diagrams in hand-drawn Excalidraw style with the official AWS Architecture Icons, and build PowerPoint decks that explain with them: a storyline first, Morph scenes drawn frame by frame, native charts for results, in your own template.",
   "author": {
     "name": "Chanho Soh"
   },
@@ -12,13 +12,15 @@
     "architecture",
     "diagram",
     "icons",
-    "pptx"
+    "pptx",
+    "slides",
+    "morph"
   ],
   "skills": "./skills/",
   "interface": {
     "displayName": "Excalidraw AWS Architecture",
-    "shortDescription": "Draw AWS architecture diagrams",
-    "longDescription": "Draw AWS architecture diagrams with official AWS icons. Render editable Excalidraw files and PNG/SVG for slides and documents, including English and Korean labels and slide build steps. Runs locally on macOS or Linux with Node.js 20 or later; first use downloads the renderer dependencies, Chromium, and the AWS icon package.",
+    "shortDescription": "Draw AWS architecture diagrams and Morph decks",
+    "longDescription": "Draw AWS architecture diagrams with official AWS icons. Render editable Excalidraw files and PNG/SVG for slides and documents, including English and Korean labels and slide build steps, and build PowerPoint decks that explain with Morph transitions: a storyline you review first, scenes drawn frame by frame, native charts, your template. Runs locally on macOS or Linux with Node.js 20 or later (and Python 3.10 or later for decks); first use downloads the renderer dependencies, Chromium, the AWS icon package and python-pptx.",
     "developerName": "Chanho Soh",
     "category": "Developer Tools",
     "capabilities": ["Read", "Write"],
@@ -26,7 +28,8 @@
     "logo": "./assets/icon.svg",
     "defaultPrompt": [
       "Draw this repository's AWS architecture for a slide.",
-      "Create an editable AWS architecture diagram for the README."
+      "Create an editable AWS architecture diagram for the README.",
+      "Turn these results into a deck that explains each option with Morph builds."
     ]
   }
 }

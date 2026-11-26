@@ -1,6 +1,6 @@
 # excalidraw-aws-arch
 
-A plugin for Codex and Claude Code that draws AWS architecture diagrams in hand-drawn [Excalidraw](https://excalidraw.com) style, with the official [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/).
+A plugin for Codex and Claude Code that draws AWS architecture diagrams in hand-drawn [Excalidraw](https://excalidraw.com) style, with the official [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/), and builds PowerPoint decks that explain with them through Morph transitions.
 
 You describe the architecture. The agent then:
 
@@ -19,13 +19,14 @@ You describe the architecture. The agent then:
   - service names under the icons;
   - blue arrows for the main flow and grey dashed arrows for secondary flows.
 - **Slides.** The `deck` preset uses a 1920×1080 canvas that maps 1:1 to slide pixels and renders transparent 3× PNGs. `d.part()` splits a diagram into build steps. Each step renders separately, with its offset recorded in a manifest, for PowerPoint Morph builds.
+- **Decks** (the `slides` skill). The agent writes the storyline first and shows you the outline. It then draws each concept as a Morph scene, one drawing per frame, where pieces hold, move, change state, enter and leave. Results go in native charts. The slides are written into your own PowerPoint template, with no speaker notes: everything the audience needs is on the slide. A diff of the generated deck against the one you presented turns your hand edits into style rules.
 - **Docs.** The `doc` preset renders in Excalifont on a white background.
 - **Two locales from one layout.** Write labels as `t("English", "한국어")`.
 - **Other generators.** Excalidraw skeleton JSON written by scripts in other languages renders with the same command: either `{pad, components, files}` or a bare element array.
 
 ## Install
 
-Requirements: Node.js 20 or later, `unzip`, and macOS or Linux. Building PowerPoint decks (`bin/slides.mjs`, in progress) also needs Python 3.10 or later; setup puts python-pptx in its own venv. Setup downloads about 480 MB, most of it Playwright's headless Chromium and the npm packages.
+Requirements: Node.js 20 or later, `unzip`, and macOS or Linux. Building PowerPoint decks also needs Python 3.10 or later; setup puts python-pptx in its own venv, and skips it with a warning when there is no Python. Setup downloads about 480 MB, most of it Playwright's headless Chromium and the npm packages.
 
 ### Codex
 
@@ -104,6 +105,35 @@ export default function (d, { t }) {
 
 See [`skills/draw/reference/api.md`](skills/draw/reference/api.md) for the API, and [`skills/draw/examples/agent-on-agentcore.mjs`](skills/draw/examples/agent-on-agentcore.mjs) for the full example above.
 
+### Decks
+
+Ask for a deck, for example *"Turn these benchmark results into a 20-minute deck for the platform team, in our template"*, or invoke `/excalidraw-aws-arch:slides` (Codex: `$excalidraw-aws-arch:slides`).
+
+```bash
+node bin/slides.mjs outline deck.mjs                  # the story only: titles, steps, frame lines, takeaways
+node bin/slides.mjs deck.mjs --motion                 # render, check every Morph transition, write the .pptx
+node bin/slides.mjs layouts corp-template.pptx        # layout names for options.layouts
+node bin/slides.mjs diff generated.pptx edited.pptx   # what you changed by hand
+```
+
+A deck spec lists the slides; a scene is a draw spec with `options.frames`, and each `d.part()` in it becomes a picture that Morph matches from frame to frame:
+
+```js
+export const options = { template: "corp-template.pptx", eaFont: "Apple SD Gothic Neo" };
+
+export default function (deck, { t }) {
+  deck.section(t("How a chat turn runs", "채팅 한 턴이 도는 방식"));
+  deck.scene("chat-turn.mjs", {
+    title: t("One chat turn on AgentCore", "AgentCore에서의 채팅 한 턴"),
+    steps: ["① Request", "② Reason", "③ Act", "④ Answer"],
+    frames: ["The prompt comes in", "The agent reasons with the model", "It calls a tool", "The answer goes back"],
+    takeaway: t("The runtime holds the loop; tools and memory are services it calls", "런타임은 루프만 맡고, 도구와 메모리는 호출하는 서비스입니다"),
+  });
+}
+```
+
+See [`skills/slides/SKILL.md`](skills/slides/SKILL.md) for the workflow, [`skills/slides/reference/`](skills/slides/reference/) for the deck API, the Morph moves, the story and the default style, and [`skills/slides/examples/`](skills/slides/examples/) for a complete deck.
+
 ## Layout
 
 | Path | Contents |
@@ -112,9 +142,10 @@ See [`skills/draw/reference/api.md`](skills/draw/reference/api.md) for the API, 
 | `.agents/plugins/marketplace.json` | Codex marketplace for local and Git installs |
 | `.claude-plugin/` | Claude Code plugin manifest and a one-plugin marketplace |
 | `skills/draw/` | Shared skill: `SKILL.md` (workflow and conventions), the API reference and the example |
+| `skills/slides/` | The deck skill: `SKILL.md`, references (deck API, Morph moves, story, style) and an example deck |
 | `assets/` | Plugin icon for the Codex plugin browser |
-| `bin/` | `setup.mjs`, `draw.mjs`, `icons.mjs`, `slides.mjs` (decks; in progress) |
-| `lib/` | `diagram.mjs` (layout DSL), `render.mjs` (spec to PNG and parts), `browser-entry.js` (runs in headless Chromium), `harness.mjs`, `lint.mjs`, `icons.mjs`, `home.mjs`; `slides/build.py` (python-pptx deck writer) |
+| `bin/` | `setup.mjs`, `draw.mjs`, `icons.mjs`, `slides.mjs` |
+| `lib/` | `diagram.mjs` (layout DSL), `render.mjs` (spec to PNG and parts), `browser-entry.js` (runs in headless Chromium), `harness.mjs`, `lint.mjs`, `icons.mjs`, `home.mjs`; `slides/`: `build.py` (python-pptx deck writer and diff), `story.mjs` (outline and story lint), `motion.mjs` (Morph summary and previews) |
 | `package.json`, `package-lock.json` | The pinned runtime dependencies that setup installs |
 
 ## AWS icons

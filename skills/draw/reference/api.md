@@ -54,7 +54,9 @@ Every drawing call returns a box:
 
 | Call | |
 | --- | --- |
-| `d.text(x, y, s, o)` | `s`: a string or an array of lines. `o`: `size`, `color`, `font`, `opacity`, `align` (`"left"`, `"center"` = centred on x, `"right"` = right edge at x), `vcenter` (centred on y). Returns `{top, h, bottom}`. |
+| `d.text(x, y, s, o)` | `s`: a string or an array of lines. `o`: `size`, `color`, `font`, `opacity`, `align` (`"left"`, `"center"` = centred on x, `"right"` = right edge at x), `vcenter` (centred on y), `bold` (PNG and SVG only: Excalidraw text has no weights, so the `.excalidraw` file stays regular). Returns `{top, h, bottom}`. |
+| `await d.para(x, y, s, o)` | `d.text` wrapped to `o.maxWidth`, measured with the real fonts. Breaks at spaces, so Korean wraps between words. The spec's default export must be `async`. Returns `{top, h, bottom}` for stacking the next block. |
+| `await d.wrap(s, o)` | The wrapped lines alone (`o.maxWidth`, `size`, `font`, `bold`), for a box label: `label: await d.wrap(s, { maxWidth: w - 40 })` |
 | `d.note(x, y, s, o)` | Small grey text, for labels next to arrows |
 | `d.t(en, ko)`, or `t` from the kit | The label for the current locale |
 | `d.width(s, size)` | A rough single-line width, for layout decisions. Centred and right-aligned text is placed exactly after real measurement, so prefer `align` to arithmetic with `width`. |
@@ -73,7 +75,7 @@ Names are the official file names without `.svg`. An unknown name fails with sug
 
 | Call | |
 | --- | --- |
-| `d.rect(x, y, w, h, o)` | `o`: `stroke`, `fill`, `fillStyle`, `strokeWidth`, `dashed`, `round` (`false` = square corners), `label` (string or lines), `labelSize`, `labelColor`, `labelAlign`, `valign`, `font`, `opacity`, `roughness`, `under` (draw behind everything) |
+| `d.rect(x, y, w, h, o)` | `o`: `stroke`, `fill`, `fillStyle`, `strokeWidth`, `dashed`, `round` (`false` = square corners), `label` (string or lines), `labelSize`, `labelColor`, `labelAlign`, `labelBold`, `valign`, `font`, `opacity`, `roughness`, `under` (draw behind everything) |
 | `d.chip(cx, cy, w, h, label, o)` | Rounded grey chip centred on `(cx, cy)`, for stages, versions and endpoints |
 | `d.marker(x, y, w, h)` | Yellow highlight drawn behind everything |
 | `d.slot(name, x, y, w, h)` | A named region that isn't drawn: where `bin/slides.mjs` places a native chart. The drawing owns the position. |
@@ -128,7 +130,9 @@ Service groups use `d.group` with the service's `_32` icon: `{ icon: "Arch_Amazo
 
 `d.part(name)`: everything drawn after the call belongs to `name`. Whatever was drawn before the first call is the part `base`. Each part renders to `<name>.parts/<part>.png`, and `manifest.json` records each part as `{png, x, y, w, h}` in scene pixels, in drawing order (later parts on top).
 
-With `options.frames`, the spec runs once per frame, with `frame` (0-based) and `frames` (the count) in the kit, and writes `<name>.f1`, `<name>.f2`, and so on. A part drawn the same way in two frames renders to an identical PNG wherever it sits, because element ids, and the hand-drawn strokes seeded from them, count within the part. That is what lets PowerPoint's Morph move a piece without flicker. `bin/slides.mjs` turns frames into slides.
+`d.part(name, { hidden: true })` marks a part that is covered on purpose in this frame, such as a piece waiting under the source it comes out of in the next frame; the lint leaves it out.
+
+With `options.frames`, the spec runs once per frame, with `frame` (0-based) and `frames` (the count) in the kit, and writes `<name>.f1`, `<name>.f2`, and so on. A part drawn the same way in two frames renders to an identical PNG wherever it sits, because element ids, and the hand-drawn strokes seeded from them, count within the part. That is what lets PowerPoint's Morph move a piece without flicker. `bin/slides.mjs` turns frames into slides; see the `slides` skill.
 
 ## Constants
 
