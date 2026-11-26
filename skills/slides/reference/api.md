@@ -26,6 +26,7 @@ Paths in the spec are relative to the spec file.
 | `title`, `audience`, `ask` | Printed at the top of the outline. `ask` is what the deck asks the audience to decide or do. |
 | `argument` | The claims the ask rests on, in order. Each content slide's `point` names the claim (1-based) it supports. The outline lists each claim's slides; the lint warns on a slide without a point, a claim without slides, a claim shown only by charts, and a slide that goes back to an earlier claim. |
 | `arc` | `"evaluation"`, `"explainer"` or `"proposal"` ([narrative.md](narrative.md)). An evaluation without an options table gets a warning. |
+| `config` | The configuration the ask recommends, as the words the slides use for it (`["Haiku 5.5"]`). A results slide whose title, takeaway, source and chart labels mention none of them gets a warning: show the recommended configuration, or say which one it is. |
 | `length` | The slide budget; the story lint warns when the deck is longer. |
 
 ## `options`
@@ -94,7 +95,8 @@ Scenes and slide drawings are ordinary draw specs ([../../draw/reference/api.md]
 | `options.frames` | A count, or an array of frame names. The spec runs once per frame with `frame` (0-based) and `frames` in the kit. |
 | `d.part(name)` | Everything drawn next belongs to the Morph object `name`. A part drawn the same way in two frames renders to an identical image wherever it sits. |
 | `d.part(name, { hidden: true })` | The part is covered on purpose in this frame (it waits under what it comes out of); the layout lint leaves it out. |
-| `d.slot(name, x, y, w, h)` | A region that isn't drawn, where a native chart goes. |
+| `d.slot(name, x, y, w, h)` | A region that isn't drawn, where a native chart or table goes. |
+| `params` (in the kit) | What the slide passes with `params: {...}`; `draw.mjs <spec> --params '{"note": "…"}'` renders it on its own the same way. |
 | `d.text(..., { bold: true })`, `d.rect(..., { labelBold: true })` | Bold in the PNG and SVG. The `.excalidraw` file stays regular, as Excalidraw has no weights. |
 
 Keep drawings in the content area, between the step bar and the takeaway: y 270–850 on a scene slide, y 190–850 on a slide without steps. The build warns (`space`) when a drawing spans less than about half of it, or leaves its lowest third empty; a scene is judged by everything its frames draw.
@@ -108,7 +110,7 @@ Positions are slide pixels on the 1920×1080 canvas, scaled to the template's wi
 | `steps` | `x 89, y 158, w 1714, h 46`, 14 pt, `ADB5BD`, active `00B0F0`, separator `  ›  ` | The breadcrumb |
 | `desc` | `x 89, y 209, w 1714, h 46`, 13 pt, `6B7280` | The frame line |
 | `takeaway` | `x 99, y 870, w 1719`, h 58 (102 with a limit), 18 pt bold, `00B0F0`, limit `E03131` | |
-| `source` | `x 1009, y 991, w 828, h 30`, 11 pt, `6B7280`, right-aligned | |
+| `source` | `x 709, y 991, w 1128, h 30`, 11 pt, `6B7280`, right-aligned | About 50 Hangul or 90 Latin characters |
 | `morphDuration` | `1500` | Milliseconds |
 | `chart` | ink `1E1E1E`, axis `CED4DA`, gap 55, overlap −10, palette `74C0FC 1971C2 2F9E44 F08C00 9C36B5` | |
 | `table` | 16 pt, ink `1E1E1E`, rules `CED4DA` (header `495057`), marked cells `1971C2` on `E7F5FF` | |
@@ -118,9 +120,11 @@ Positions are slide pixels on the 1920×1080 canvas, scaled to the template's wi
 
 The story lint always checks structure, fit, identifiers and numbers:
 
-- **Fit:** titles, subtitles, filled placeholders and agenda items against the template's own boxes and font sizes (`build.py boxes`), and takeaways, limits, frame lines, steps and sources against the builder's boxes.
+- **Fit:** titles, subtitles, filled placeholders and agenda items against the template's own boxes and font sizes (`build.py boxes`): too many lines, a short word alone on the last line, an agenda taller than its box, a title on a layout without a title placeholder. Takeaways, limits, frame lines, steps and sources against the builder's boxes (with `options.style`), and tables against the takeaway.
 - **Identifiers:** snake_case, camelCase, file names, function calls, item ids (`Q096`) and option codes (`A1`) in titles, takeaways, limits, frame lines and steps.
-- **Numbers:** a metric (`0.87`, `1.00`) in a results slide's title, takeaway or limit that isn't one of its chart's values, nor the difference of two.
+- **Numbers:** a metric (`0.87`, `1.00`) in a results slide's title, takeaway or limit that isn't one of its chart's values, nor the difference of two; a metric in a table that no chart in the deck shows (unless the cell says it's derived: 유도값, 추정, derived); a chart whose values all sit at the ceiling, within 8% of each other (show tiles instead).
+- **Evidence:** a claim with more than one results slide; more than three table slides.
+- **Drawings and tables:** the writing rules below run on the text inside drawings and table cells too (all but the title, register, parenthesis and identifier rules), and the layout lint flags an empty box or three or more blank cards on a drawing's last frame.
 
 The rest are the user's: a style file turns them on in a `lint` block, one rule per line (`-rule` turns one off):
 
@@ -149,7 +153,8 @@ no-translationese
 | `few-parens` | Parentheses in a title, or more than one pair in a line |
 | `short-dot-lists` | Four or more items strung with middle dots |
 | `no-translationese` | Two or more of ~에 대해, ~를 통해, ~에 의해 … in a line, or one in a title |
-| `identifiers` | On by default; `-identifiers` turns it off |
+| `prefer <term> over <a>\|<b>` | A paraphrase where the style wants the term (`prefer 메타데이터 over 꼬리표\|태그`); one line per term |
+| `identifiers` | On by default; `-identifiers` turns it off. Sources may carry item ids and option codes, but not file names, paths or § marks |
 
 Sources aren't checked: they are references, not prose.
 
@@ -160,6 +165,7 @@ Sources aren't checked: they are references, not prose.
 - `<out>.build/motion/NN-MM.png` (with `--motion`): each Morph transition halfway, at half size. Matched pieces sit at their midpoint, crossfades show both images at half opacity, entering and leaving pieces are half transparent, and each move is drawn from its start (dashed orange) to its end (solid green).
 
 - `<out>.build/render/` (with `slides.mjs render`): `s-01.jpg`, … and `contact.jpg`, through LibreOffice.
+- `<out>.build/text.md`: every word on every slide, drawings and tables included, for the fact and language checks.
 
 Every build prints the story warnings, the `space` warnings, then one line per Morph transition: what `holds`, `moves`, `crossfades`, `enters` and `leaves`. It warns, from the pixels of each piece:
 - when a moving piece runs over pieces that stay on the slide (thin lines such as group borders don't count, nor pieces it's drawn under; several crossing at once get one note: a gather or shuffle is usually deliberate);

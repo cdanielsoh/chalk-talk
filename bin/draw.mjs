@@ -12,6 +12,7 @@
 // Options (a spec can set them in `export const options`; flags win):
 //   --out DIR                 output directory (default: next to the input)
 //   --name NAME               output base name (default: the input's)
+//   --params JSON             the params a deck slide passes to the spec (kit.params)
 //   --preset deck|doc         deck (default): Nunito, transparent 3x PNG, gothic Hangul
 //                             doc: Excalifont, white 2x PNG, hand-drawn Hangul
 //   --locale en,ko            locales to draw (default: the spec's options.locales, else en)
@@ -35,6 +36,7 @@ function parseArgs(argv) {
     else if (a === "--svg" || a === "--lint") flags[a.slice(2)] = true;
     else if (a === "--no-svg" || a === "--no-lint") flags[a.slice(5)] = false;
     else if (["--out", "--name", "--preset", "--locale", "--scale", "--pad", "--font", "--hangul"].includes(a)) flags[a.slice(2)] = argv[++i];
+    else if (a === "--params") flags.params = JSON.parse(argv[++i]); // what a deck slide passes as params
     else throw new Error(`unknown option ${a}`);
   }
   for (const k of ["scale", "pad"]) if (flags[k] !== undefined) flags[k] = Number(flags[k]);

@@ -10,7 +10,7 @@ Answer these before writing the first slide. Put them in `export const brief`.
 - **The ask:** what they should decide, approve or understand at the end. Every slide either builds up to it or gets cut. Take it from the latest dated recommendation in the material.
 - **The argument:** the claims the ask rests on, in the order the deck makes them, each a sentence the audience could repeat ("The current bot cites records as policy", "A tier filter in the search tool fixes it", "A stale reference page breaks every filtered design", …). Usually 5–9. Every content slide names the claim it supports (`point`); the outline lists each claim's slides, so a claim argued by ten slides or by none shows at once.
 - **The arc:** `evaluation`, `explainer` or `proposal` (below).
-- **Length:** the slide budget, with scenes counted frame by frame. Without one, a 30-minute slot is about 20–25 slides; the user's budget wins.
+- **Length:** the slide budget, with scenes counted frame by frame, and the cover, agenda, dividers and closing counted too. Without one, a 30-minute slot is about 20–25 slides; the user's budget wins.
 - **Language and register.** In Korean, pick one register (polite `-니다` or plain `-다`) for titles, takeaways and frame lines.
 - **Material:** where every number and claim comes from. Each one gets a `source`. Note each document's date: when two disagree, the newer measurement wins.
 
@@ -20,17 +20,17 @@ Pick the arc from the ask. Each arc lists its default slides; drop one only for 
 
 **Evaluation and decision** (which option should we use?):
 1. Cover, then the agenda.
-2. Today: how it works now, in one picture, and every problem a later chapter solves. If chapter 7 fixes stale pages, the opening already shows how pages go stale. Name the current state neutrally.
+2. Today, named neutrally, before any failure: who uses it and what's in it (the situation), how knowledge comes in and changes, and how it's searched now. Then the problem, ideally one real question going wrong. Every problem a later chapter solves is planted here: if chapter 7 fixes stale pages, the opening already shows that nothing checks whether a decision reaches the reference page.
 3. The test bed: what was measured, on what data, and its limits.
 4. The options, side by side on one slide.
 5. How answers are scored, shown on one concrete example (one question, two answers, the marks each gets).
 6. The overview result: one chart that names the deciding factor in its title.
-7. One chapter per option, built up to the winner: a scene of how it works on the running example, then its results. A side test (another model, a larger corpus, a variant) is one line on the main results slide or a limit, not a slide of its own, unless it changes the decision.
+7. One chapter per option, built up to the winner: a scene of how it works on the running example, then its one results slide. A side test (another model, a larger corpus, a variant, a per-type split) is one line on the results slide's side panel or a limit, not a slide of its own, unless it changes the decision. When an option is the customer's own tool, show what was tuned in it and what the tuning bought, so they know what they could do themselves.
 8. What breaks the winner. First how it fails: a taxonomy of the failure (the five ways a page drifts) or the same question answered two ways. Then the chart.
-9. The fix: a scene of how it works, its result, and how far its automated step can be trusted (the extraction, classifier or judge it relies on, measured).
-10. Trade-offs: one options × criteria table, the measured value in each cell and the best in each row marked.
+9. The fix: a scene of how it works, including the rules it applies (what counts as a newer decision, what a confirmation is), its one results slide in the recommended configuration, and how far its automated step can be trusted (the extraction, classifier or judge it relies on, measured). Scores near the ceiling (148/148, 1.00, 0.99) read better as number tiles than as bars of the same height.
+10. Trade-offs: one options × criteria table, the measured value in each cell and the best in each row marked. Every number in it is on a results slide before it.
 11. The architecture to build.
-12. The decision, in one slide. It repeats only what earlier slides showed, with the same configuration.
+12. The decision, in one slide: three to five short decisions as a list, each one a choice an earlier slide showed, in the same configuration. Then the next steps. At most three table slides in the deck: more reads like a document.
 13. Closing.
 
 **System explainer** (how does this work?): cover; the job it does; the parts on one stage; one request traced through them in a scene; what happens when something fails; what it costs and how it's operated; closing.
@@ -39,7 +39,8 @@ Pick the arc from the ask. Each arc lists its default slides; drop one only for 
 
 ## Devices
 
-- **One running example, from a real run.** Trace the same concrete question or request through every option's scene, with the run's own values: the question as asked, the documents it found, the answer it gave. The audience compares mechanisms, not examples. When the material has no run to trace, say so at the outline checkpoint and mark the scene's source as illustrative.
+- **Real names on every card.** A document in a scene is its real file name and tier, a record its real date and value, from the values sheet. A blank card standing in for "a document" reads as generic; the build warns when three or more are blank.
+- **One running example, from a real run.** Trace the same concrete question or request through every option's scene, with the run's own values: the question as asked, the documents it found, the answer it gave. The audience compares mechanisms, not examples. When the material has no run to trace, say so at the outline checkpoint and mark the scene's source as illustrative. When only some chapters have one, keep the same question in all of them: the real run where it exists, the same question marked illustrative where it doesn't.
 - **Same input, two outputs.** A contrast slide where two designs answer the same question differently explains a failure faster than a chart.
 - **A fixed results frame.** Every results slide uses the same chart slot, legend and colours, so the eye goes straight to what changed.
 - **Build up to the winner.** Present the weaker options first. The winner's chapter then answers the questions the earlier ones raised.
@@ -54,7 +55,8 @@ Pick the arc from the ask. Each arc lists its default slides; drop one only for 
 - **A limit line** (`limit`) only when the limit changes how to read the result. Most slides have none.
 - **Frame lines** say what changes in that frame, in the order the audience sees it.
 - **No speaker notes.** If the presenter would have to say it, put it on the slide or cut it.
-- **Sources** on every slide with a number: the run, the dataset, the date.
+- **Sources** on every slide with a number: the run, the dataset, the date. The source line holds about 50 Hangul or 90 Latin characters: name the dataset, n and date ("고난도 253문항, Opus 채점, 2026-11-09"), not the file or section.
+- **Derived figures** (a difference, a sum, a figure computed from two results) say so on the slide ("유도값", "derived"), with what they're derived from in the source.
 
 ## Consistency
 

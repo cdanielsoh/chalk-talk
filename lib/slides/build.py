@@ -54,7 +54,7 @@ STYLE = {
     "steps": {"x": 89, "y": 158, "w": 1714, "h": 46, "size": 14, "color": "ADB5BD", "active": "00B0F0", "sep": "  ›  "},
     "desc": {"x": 89, "y": 209, "w": 1714, "h": 46, "size": 13, "color": "6B7280"},
     "takeaway": {"x": 99, "y": 870, "w": 1719, "h": 58, "h2": 102, "size": 18, "color": "00B0F0", "limit": "E03131"},
-    "source": {"x": 1009, "y": 991, "w": 828, "h": 30, "size": 11, "color": "6B7280"},
+    "source": {"x": 709, "y": 991, "w": 1128, "h": 30, "size": 11, "color": "6B7280"},
     "morphDuration": 1500,
     # Native charts: no legend or gridlines (the drawing around the chart carries the legend), value
     # labels on the bars, a light category axis.
@@ -485,8 +485,11 @@ class Builder:
 
     def fill(self, slide, s):
         """Title, subtitle and placeholders by idx ("fill": {idx: text}). A "\n" starts a new line."""
-        if slide.shapes.title is not None and s.get("title"):
-            set_lines(slide.shapes.title.text_frame, s["title"])
+        if s.get("title"):
+            if slide.shapes.title is None:
+                print(f'  warning: {s["kind"]} slide: layout "{slide.slide_layout.name}" has no title placeholder, so "{s["title"]}" isn\'t shown')
+            else:
+                set_lines(slide.shapes.title.text_frame, s["title"])
         by_idx = {ph.placeholder_format.idx: ph for ph in slide.placeholders}
         if s.get("subtitle"):
             sub = next((ph for ph in slide.placeholders if ph.placeholder_format.type == PP_PLACEHOLDER.SUBTITLE), None)
@@ -500,8 +503,11 @@ class Builder:
                 raise SystemExit(f'error: {s["kind"]} slide "{s.get("title")}": no text placeholder {idx}; '
                                  f"the layout has: {placeholder_list(slide)}")
             set_lines(ph.text_frame, text)
-        # boxes: a placeholder moved, resized or set in another size ({key: {x, y, w, h, pt}}), e.g. a
-        # two-line cover title in a wider box.
+
+    def apply_boxes(self, slide, s):
+        """boxes: a placeholder moved, resized or set in another size ({key: {x, y, w, h, pt}}), e.g. a
+        two-line cover title in a wider box. Runs after every text is in, the agenda's items included."""
+        by_idx = {ph.placeholder_format.idx: ph for ph in slide.placeholders}
         for key, b in (s.get("boxes") or {}).items():
             if key == "title":
                 ph = slide.shapes.title
@@ -566,7 +572,7 @@ class Builder:
             tbl.columns[k].width = self.emu(t["w"] * wgt / total)
         size = t.get("font", st["size"])
         marks = {(r, c) for r, c in (t.get("mark") or [])}
-        align = t.get("align") or ["l"] + ["c"] * (ncols - 1)
+        align = t.get("align")
         all_rows = ([header] if header else []) + rows
         for ri, row in enumerate(all_rows):
             is_head = header and ri == 0
@@ -578,8 +584,10 @@ class Builder:
                 cell.vertical_anchor = MSO_ANCHOR.MIDDLE
                 marked = not is_head and (body_ri, ci) in marks
                 set_lines(cell.text_frame, "" if text is None else str(text))
+                # Without "align": the first column and prose left, short values (numbers, a word) centred.
+                a = align[ci] if align else ("l" if ci == 0 or len(str(text or "")) > 14 else "c")
                 for p in cell.text_frame.paragraphs:
-                    p.alignment = {"l": PP_ALIGN.LEFT, "c": PP_ALIGN.CENTER, "r": PP_ALIGN.RIGHT}[align[ci]]
+                    p.alignment = {"l": PP_ALIGN.LEFT, "c": PP_ALIGN.CENTER, "r": PP_ALIGN.RIGHT}[a]
                     for r in p.runs:
                         r.font.size = Pt(size)
                         r.font.bold = bool(is_head or marked or ci == 0)
@@ -619,6 +627,7 @@ class Builder:
         self.fill(slide, s)
         if s["kind"] == "agenda":
             self.agenda(slide, s.get("items") or [])
+        self.apply_boxes(slide, s)
         if s.get("steps"):
             self.steps(slide, s["steps"])
         for pic in s.get("pictures", []):

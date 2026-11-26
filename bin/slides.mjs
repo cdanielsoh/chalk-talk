@@ -4,7 +4,7 @@
 //   slides.mjs <deck.mjs> [--out FILE.pptx] [--locale ko] [--no-lint] [--motion]
 //   slides.mjs outline <deck.mjs> [--locale ko] [--blind]   the story only: titles, steps, frame lines, takeaways
 //   slides.mjs layouts <template.pptx>
-//   slides.mjs render <deck.pptx> [--dpi 60]   slide images and a contact sheet, via LibreOffice
+//   slides.mjs render <deck.pptx> [--dpi 100]   slide images and a contact sheet, via LibreOffice
 //   slides.mjs diff <generated.pptx> <edited.pptx>   what was changed by hand, to learn the house style
 //
 // A deck spec is an ES module (see skills/slides/reference/api.md):
@@ -28,7 +28,7 @@ import { HOME, PLUGIN_ROOT, PYTHON, SETUP, fail } from "../lib/home.mjs";
 import { openExcalidraw } from "../lib/harness.mjs";
 import { loadSpec, renderSpec, settings, shown } from "../lib/render.mjs";
 import { checkMotion, printTransitions, renderMotion, transitions } from "../lib/slides/motion.mjs";
-import { agendaItems, outline, parseRules, storyLint } from "../lib/slides/story.mjs";
+import { STYLE, agendaItems, drawingLint, outline, parseRules, storyLint, tableHeight } from "../lib/slides/story.mjs";
 
 const BUILD = path.join(PLUGIN_ROOT, "lib", "slides", "build.py");
 
@@ -160,10 +160,12 @@ function templateBoxes(o, dir) {
   }
 }
 
+const rulesFor = (input) => parseRules(styleFiles(path.dirname(path.resolve(input))).map((f) => fs.readFileSync(f, "utf8")));
+
 function warnStory(input, { o, brief, locale, deck }) {
   const dir = path.dirname(path.resolve(input));
-  const rules = parseRules(styleFiles(dir).map((f) => fs.readFileSync(f, "utf8")));
-  const list = storyLint(deck.slides, { brief, locale, boxes: templateBoxes(o, dir), rules });
+  const rules = rulesFor(input);
+  const list = storyLint(deck.slides, { brief, locale, boxes: templateBoxes(o, dir), rules, style: o.style ?? {} });
   for (const w of list) console.log(`  story: ${w}`);
   return list.length;
 }
@@ -179,6 +181,7 @@ async function build(input, flags) {
   const counts = { story: warnStory(input, { o, brief, locale, deck }), layout: 0, morph: 0, space: 0 };
 
   const plan = [];
+  const drawn = []; // the text in each slide's drawings, for the writing rules and the fact check
   let session = null;
   // Draw specs render on the 1920x1080 deck canvas, into <work>/drawings.
   // A spec drawn more than once with different params gets a file of its own per use; its pictures
@@ -216,6 +219,7 @@ async function build(input, flags) {
           throw new Error(`${s.spec}: draws ${frames.length} frame(s), but the deck gives ${s.frames.length} frame line(s)`);
         }
         const sceneId = plan.length;
+        drawn.push({ at: plan.length + 1, to: plan.length + frames.length, title: s.title, spec: s.spec, texts: frames.flatMap((f) => f.texts ?? []) });
         for (const [i, f] of frames.entries()) {
           if (!f.manifest) throw new Error(`${s.spec}: frame ${i + 1} has no parts; name them with d.part()`);
           plan.push({
@@ -238,6 +242,7 @@ async function build(input, flags) {
           const { frames } = await render(s.draw, s.params);
           if (frames.length > 1) throw new Error(`${s.draw}: has frames; use deck.scene() for a Morph build`);
           f = frames[0];
+          drawn.push({ at: plan.length + 1, to: plan.length + 1, title: s.title, spec: s.draw, texts: f.texts ?? [] });
         }
         plan.push({
           kind: "content",
@@ -252,7 +257,15 @@ async function build(input, flags) {
         });
       }
     }
-    counts.space = warnSpace(plan);
+    counts.space = warnSpace(plan) + warnTables(plan, o.style ?? {});
+    const rules = rulesFor(input);
+    for (const d of drawn) {
+      for (const msg of drawingLint(d.texts, rules, locale)) {
+        console.log(`  story: slide ${d.at}${d.to > d.at ? `–${d.to}` : ""}: drawing: ${msg}`);
+        counts.story += 1;
+      }
+    }
+    writeText(path.join(work, "text.md"), plan, drawn);
     const moves = transitions(plan);
     if (session) await checkMotion(session.page, moves);
     counts.morph = printTransitions(moves);
@@ -308,6 +321,47 @@ function warnSpace(plan) {
   return n;
 }
 
+// Every word on every slide, drawings included, for the fact check and the language check: the
+// outline has the slide text, this adds what the scenes and diagrams say.
+function writeText(file, plan, drawn) {
+  const lines = [];
+  plan.forEach((s, i) => {
+    const d = drawn.find((x) => x.at === i + 1);
+    const scene = drawn.find((x) => x.at <= i + 1 && x.to >= i + 1);
+    if (scene && scene.at !== i + 1) return; // a scene's text is listed once, at its first frame
+    const n = scene && scene.to > scene.at ? `${scene.at}–${scene.to}` : `${i + 1}`;
+    lines.push(`## ${n}. ${(s.title ?? "").replace(/\n/g, " ")}`);
+    for (const [k, v] of [["takeaway", s.takeaway], ["limit", s.limit], ["source", s.source]]) if (v) lines.push(`- ${k}: ${v}`);
+    if (s.steps?.desc !== undefined) {
+      const frames = plan.filter((p) => p.scene !== undefined && p.scene === s.scene).map((p) => p.steps?.desc).filter(Boolean);
+      frames.forEach((f, k) => lines.push(`- frame ${k + 1}: ${f}`));
+    }
+    for (const t of s.tables ?? []) for (const r of [t.header, ...(t.rows ?? [])].filter(Boolean)) lines.push(`- table: | ${r.join(" | ")} |`);
+    const texts = [...new Set((d ?? scene)?.texts ?? [])].map((t) => t.replace(/\n/g, " ")).filter(Boolean);
+    if (texts.length) lines.push(`- drawing (${(d ?? scene).spec}): ${texts.join(" / ")}`);
+    lines.push("");
+  });
+  fs.writeFileSync(file, `${lines.join("\n")}\n`);
+  console.log(`  text: ${shown(file)} (every slide's words, drawings included)`);
+}
+
+// Tables placed in a drawing's slot: a table grows to fit its rows, so it can run into the takeaway.
+function warnTables(plan, style) {
+  let n = 0;
+  const takeawayY = { ...STYLE.takeaway, ...(style.takeaway ?? {}) }.y;
+  plan.forEach((s, i) => {
+    for (const t of s.tables ?? []) {
+      const bottom = t.y + tableHeight(t);
+      const limitY = s.takeaway ? takeawayY - 8 : 1040;
+      if (bottom > limitY) {
+        console.log(`  space: slide ${i + 1}: table "${t.label}" runs to y ${Math.round(bottom)}, past ${s.takeaway ? "the takeaway" : "the slide"} at ${limitY + 8}: fewer rows, shorter cells, a smaller font or more width`);
+        n += 1;
+      }
+    }
+  });
+  return n;
+}
+
 // Slide images through LibreOffice, with a font config that sees the system's fonts (without it,
 // Hangul renders blank), and a contact sheet of the whole deck.
 function renderDeck(file, flags) {
@@ -331,7 +385,7 @@ function renderDeck(file, flags) {
   });
   const pdf = path.join(out, path.basename(deck).replace(/\.pptx$/, ".pdf"));
   if (!fs.existsSync(pdf)) throw new Error(`LibreOffice wrote no PDF for ${file}`);
-  execFileSync(pdftoppm, ["-jpeg", "-r", String(flags.dpi ?? 60), pdf, path.join(out, "s")]);
+  execFileSync(pdftoppm, ["-jpeg", "-r", String(flags.dpi ?? 100), pdf, path.join(out, "s")]);
   const images = fs.readdirSync(out).filter((f) => /^s-\d+\.jpg$/.test(f)).sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
   // pdftoppm pads the number to the page count's width; make it two digits at least.
   const named = images.map((f) => {
@@ -355,7 +409,7 @@ async function main() {
     return;
   }
   if (inputs.length !== 1) {
-    console.error("usage: slides.mjs <deck.mjs> [--out FILE.pptx] [--locale ko] [--no-lint] [--motion]  |  outline <deck.mjs> [--blind]  |  layouts <template.pptx>  |  render <deck.pptx> [--dpi 60]  |  diff <generated.pptx> <edited.pptx>");
+    console.error("usage: slides.mjs <deck.mjs> [--out FILE.pptx] [--locale ko] [--no-lint] [--motion]  |  outline <deck.mjs> [--blind]  |  layouts <template.pptx>  |  render <deck.pptx> [--dpi 100]  |  diff <generated.pptx> <edited.pptx>");
     process.exit(1);
   }
   await build(inputs[0], flags);
