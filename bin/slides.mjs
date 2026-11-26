@@ -25,7 +25,7 @@ import path from "node:path";
 import { PLUGIN_ROOT, PYTHON, SETUP, fail } from "../lib/home.mjs";
 import { openExcalidraw } from "../lib/harness.mjs";
 import { loadSpec, renderSpec, settings, shown } from "../lib/render.mjs";
-import { printTransitions, renderMotion, transitions } from "../lib/slides/motion.mjs";
+import { checkMotion, printTransitions, renderMotion, transitions } from "../lib/slides/motion.mjs";
 import { outline, storyLint } from "../lib/slides/story.mjs";
 
 const BUILD = path.join(PLUGIN_ROOT, "lib", "slides", "build.py");
@@ -156,6 +156,7 @@ async function build(input, flags) {
             kind: "content",
             title: s.title,
             transition: s.transition ?? "morph",
+            transitionSet: s.transition !== undefined,
             steps: s.steps ? { items: s.steps, active: Math.min(i, s.steps.length - 1), desc: s.frames?.[i] ?? null } : null,
             pictures: pictures(f),
             charts: charts(s.charts, f.slots, `${s.spec} frame ${i + 1}`),
@@ -173,6 +174,7 @@ async function build(input, flags) {
           kind: "content",
           title: s.title ?? null,
           transition: s.transition ?? "morph",
+          transitionSet: s.transition !== undefined,
           pictures: f ? pictures(f) : [],
           charts: charts(s.charts, f?.slots, s.draw ?? `slide "${s.title}"`),
           ...text(s),
@@ -180,6 +182,7 @@ async function build(input, flags) {
       }
     }
     const moves = transitions(plan);
+    if (session) await checkMotion(session.page, moves);
     printTransitions(moves);
     if (flags.motion && moves.length) {
       session ??= await openExcalidraw({ scale: 1 });

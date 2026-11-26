@@ -52,9 +52,15 @@ Pictures are named `!!<spec name>_<part>` (or `!!<spec name>` without parts); ch
 ```
 
 - `slot` names a `d.slot()` in the slide's drawing; or give `x, y, w, h` in slide pixels.
-- `type`: `"column"` (default) or `"bar"` (horizontal, first category on top). Clustered, no legend, no gridlines, value labels outside the bars, a light category axis. Draw the legend in the frame around the chart.
+- `type`:
+  - `"column"` (default) or `"bar"` (horizontal, first category on top): clustered, value labels outside the bars.
+  - `"column-stacked"`, `"bar-stacked"`, `"column-stacked100"`, `"bar-stacked100"`: stacked, labels inside each segment (white on dark colours); a segment under `labelMin` of its total (default 0.06) gets no label.
+  - `"line"`: markers and a line, with a light value axis and faint gridlines. Per series, `low` and `high` (one per point) draw a range bar through each marker, e.g. the lowest to highest run around a mean. `axisFormat` and `step` set the axis labels.
+- No legend, title or gridlines (a line keeps faint ones), a light category axis, every category labelled. Draw the legend in the frame around the chart: viewers lay a chart's own legend out differently.
+- Per series, `colors` (one per category, `null` for the series colour) marks single bars, e.g. the winner.
+- `log: true` puts the value axis on a log scale, for values that span orders of magnitude.
 - `null` is a missing bar, for a result that isn't in yet.
-- A `\n` in a category breaks the label.
+- A `\n` in a category breaks the label. Value labels never wrap.
 
 ## Draw specs for slides
 
@@ -89,4 +95,10 @@ Positions are slide pixels on the 1920×1080 canvas, scaled to the template's wi
 - `<out>.build/deck.json`: the plan handed to `lib/slides/build.py`.
 - `<out>.build/motion/NN-MM.png` (with `--motion`): each Morph transition halfway, at half size. Matched pieces sit at their midpoint, crossfades show both images at half opacity, entering and leaving pieces are half transparent, and each move is drawn from its start (dashed orange) to its end (solid green).
 
-Every build prints the story warnings, then one line per Morph transition: what `holds`, `moves`, `crossfades`, `enters` and `leaves`. It warns on any flight longer than 900 px, and on a transition where most pieces change in place and little moves (it reads like a slide swap).
+Every build prints the story warnings, then one line per Morph transition: what `holds`, `moves`, `crossfades`, `enters` and `leaves`. It warns, from the pixels of each piece:
+- when a moving piece runs over pieces that stay on the slide (several crossing at once get one note: a gather or shuffle is usually deliberate);
+- when two overlapping pieces swap stacking order;
+- when a piece enters or leaves under a piece that crossfades, so it shows through halfway;
+- when most pieces change in place and little moves (the frame reads like a slide swap).
+
+A Morph that would carry nothing over (no picture or chart on both slides) becomes a fade and prints `fade N→M`; set `transition: "morph"` on the slide to keep Morph.

@@ -22,7 +22,7 @@ from lxml import etree
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
-from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION
+from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION, XL_MARKER_STYLE
 from pptx.enum.shapes import PP_PLACEHOLDER
 from pptx.enum.text import PP_ALIGN
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT
@@ -70,6 +70,74 @@ def merged(base, over):
         else:
             out[k] = v
     return out
+
+
+CHART_TYPES = {
+    "column": XL_CHART_TYPE.COLUMN_CLUSTERED, "bar": XL_CHART_TYPE.BAR_CLUSTERED,
+    "column-stacked": XL_CHART_TYPE.COLUMN_STACKED, "bar-stacked": XL_CHART_TYPE.BAR_STACKED,
+    "column-stacked100": XL_CHART_TYPE.COLUMN_STACKED_100, "bar-stacked100": XL_CHART_TYPE.BAR_STACKED_100,
+    "line": XL_CHART_TYPE.LINE_MARKERS,
+}
+C_NS = "http://schemas.openxmlformats.org/drawingml/2006/chart"
+
+
+def dark(h):
+    r, g, b = (int(h.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 150
+
+
+def light(h):
+    """The colour mixed 55% with white, for a range bar behind its marker."""
+    r, g, b = (int(h.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+    return "".join(f"{round(v + (255 - v) * 0.55):02X}" for v in (r, g, b))
+
+
+def drop_label(series, k):
+    dlbl = series.points[k].data_label._get_or_add_dLbl()
+    for child in list(dlbl):
+        if child.tag != f"{{{C_NS}}}idx":
+            dlbl.remove(child)
+    etree.SubElement(dlbl, f"{{{C_NS}}}delete").set("val", "1")
+
+
+def log_axis(axis):
+    scaling = axis._element.find(f"{{{C_NS}}}scaling")
+    lb = etree.Element(f"{{{C_NS}}}logBase")
+    lb.set("val", "10")
+    scaling.insert(0, lb)
+
+
+def error_bars(series, values, low, high, colour):
+    """Custom asymmetric Y error bars from low to high around each value (python-pptx has no API)."""
+    def lit(vals):
+        pts = "".join(f'<c:pt idx="{i}"><c:v>{v:.6g}</c:v></c:pt>' for i, v in enumerate(vals))
+        return f'<c:numLit><c:formatCode>General</c:formatCode><c:ptCount val="{len(vals)}"/>{pts}</c:numLit>'
+    plus = [max(h - v, 0) for v, h in zip(values, high)]
+    minus = [max(v - lo, 0) for v, lo in zip(values, low)]
+    eb = etree.fromstring(
+        f'<c:errBars xmlns:c="{C_NS}" xmlns:a="{A}"><c:errDir val="y"/><c:errBarType val="both"/><c:errValType val="cust"/>'
+        f'<c:noEndCap val="1"/><c:plus>{lit(plus)}</c:plus><c:minus>{lit(minus)}</c:minus>'
+        f'<c:spPr><a:ln w="76200" cap="flat"><a:solidFill><a:srgbClr val="{colour}"/></a:solidFill></a:ln></c:spPr></c:errBars>')
+    series._element.find(f"{{{C_NS}}}cat").addprevious(eb)  # schema order: … dLbls, trendline, errBars, cat, val
+
+
+def tidy_chart(ch):
+    """Every category label shown (viewers otherwise skip some when crowded), value labels never wrap,
+    and schema-valid axis ids (python-pptx writes negative ones; abs() keeps them under 2^31, which
+    LibreOffice needs)."""
+    cs = ch._chartSpace
+    for ax in cs.iter(f"{{{C_NS}}}catAx"):
+        for el in ax.findall(f"{{{C_NS}}}tickLblSkip"):
+            ax.remove(el)
+        skip = etree.Element(f"{{{C_NS}}}tickLblSkip")
+        skip.set("val", "1")
+        nm = ax.find(f"{{{C_NS}}}noMultiLvlLbl")
+        (nm.addprevious(skip) if nm is not None else ax.append(skip))
+    for lbl in list(cs.iter(f"{{{C_NS}}}dLbls")) + list(cs.iter(f"{{{C_NS}}}dLbl")):
+        for body in lbl.iter(f"{{{A}}}bodyPr"):
+            body.set("wrap", "none")
+    for el in cs.xpath(".//c:axId | .//c:crossAx"):
+        el.set("val", str(abs(int(el.get("val")))))
 
 
 def set_east_asian_font(prs, typeface):
@@ -200,17 +268,23 @@ class Builder:
             self.textbox(slide, de, [[(steps["desc"], {"size": de["size"], "color": de["color"]})]], "!!steps_desc")
 
     def chart(self, slide, c):
+        """A native chart. Types: column, bar (horizontal), column-stacked, bar-stacked, column-stacked100,
+        bar-stacked100, line (with an optional low/high range per point, drawn as bars through the
+        markers). No legend, title or gridlines; value labels on; per-point colours; a log value axis."""
         st = self.style["chart"]
+        kind = c.get("type", "column")
+        if kind not in CHART_TYPES:
+            raise SystemExit(f'error: chart {c["name"]}: unknown type "{kind}" ({", ".join(CHART_TYPES)})')
         fmt = c.get("format", "0.00")
         font = c.get("font", 12)
+        stacked, line, horizontal = "stacked" in kind, kind == "line", kind.startswith("bar")
         data = CategoryChartData()
         data.categories = c["categories"]
         for ser in c["series"]:
             if len(ser["values"]) != len(c["categories"]):
                 raise SystemExit(f'error: chart {c["name"]}: series "{ser["name"]}" has {len(ser["values"])} values for {len(c["categories"])} categories')
             data.add_series(ser["name"], ser["values"], number_format=fmt)
-        kind = XL_CHART_TYPE.BAR_CLUSTERED if c.get("type") == "bar" else XL_CHART_TYPE.COLUMN_CLUSTERED
-        frame = slide.shapes.add_chart(kind, self.emu(c["x"]), self.emu(c["y"]), self.emu(c["w"]), self.emu(c["h"]), data)
+        frame = slide.shapes.add_chart(CHART_TYPES[kind], self.emu(c["x"]), self.emu(c["y"]), self.emu(c["w"]), self.emu(c["h"]), data)
         frame.name = c["name"]
         ch = frame.chart
         ch.has_legend = False
@@ -218,33 +292,74 @@ class Builder:
         ch.font.size = Pt(font)
         ch.font.color.rgb = rgb(st["ink"])
         plot = ch.plots[0]
-        plot.gap_width = st["gap"]
-        plot.overlap = st["overlap"] if len(c["series"]) > 1 else 0
+        colours = [spec.get("color") or st["palette"][i % len(st["palette"])] for i, spec in enumerate(c["series"])]
+        if not line:
+            plot.gap_width = 40 if stacked else st["gap"]
+            plot.overlap = 100 if stacked else (st["overlap"] if len(c["series"]) > 1 else 0)
         if c.get("labels", True):
             plot.has_data_labels = True
             labels = plot.data_labels
             labels.number_format, labels.number_format_is_linked = fmt, False
-            labels.position = XL_LABEL_POSITION.OUTSIDE_END
+            labels.position = XL_LABEL_POSITION.CENTER if stacked else (XL_LABEL_POSITION.RIGHT if line else XL_LABEL_POSITION.OUTSIDE_END)
             labels.font.size = Pt(font - 1)
         for i, (series, spec) in enumerate(zip(plot.series, c["series"])):
+            if line:
+                series.smooth = False
+                series.format.line.color.rgb = rgb(colours[i])
+                series.format.line.width = Pt(2.5)
+                series.marker.style = XL_MARKER_STYLE.CIRCLE
+                series.marker.size = 8
+                series.marker.format.fill.solid()
+                series.marker.format.fill.fore_color.rgb = rgb(colours[i])
+                series.marker.format.line.color.rgb = rgb(colours[i])
+                if spec.get("low") is not None and spec.get("high") is not None:
+                    error_bars(series, spec["values"], spec["low"], spec["high"], spec.get("rangeColor") or light(colours[i]))
+                continue
             series.format.fill.solid()
-            series.format.fill.fore_color.rgb = rgb(spec.get("color") or st["palette"][i % len(st["palette"])])
+            series.format.fill.fore_color.rgb = rgb(colours[i])
             series.invert_if_negative = False
+            for k, pc in enumerate(spec.get("colors") or []):  # one colour per bar, e.g. to mark one category
+                if pc:
+                    pt = series.points[k]
+                    pt.format.fill.solid()
+                    pt.format.fill.fore_color.rgb = rgb(pc)
+            if stacked and c.get("labels", True):
+                dl = series.data_labels  # series-level labels don't inherit the plot's: set them in full
+                dl.show_value = True
+                dl.number_format, dl.number_format_is_linked = fmt, False
+                dl.position = XL_LABEL_POSITION.CENTER
+                dl.font.size = Pt(font - 1)
+                dl.font.color.rgb = rgb("FFFFFF" if dark(colours[i]) else st["ink"])
+                totals = [sum((x["values"][k] or 0) for x in c["series"]) for k in range(len(c["categories"]))]
+                for k, v in enumerate(spec["values"]):  # no label on a sliver
+                    if v is None or (totals[k] and v / totals[k] < c.get("labelMin", 0.06)):
+                        drop_label(series, k)
         values = ch.value_axis
         if c.get("max") is not None:
             values.maximum_scale = c["max"]
-        values.minimum_scale = c.get("min", 0)
+        if c.get("min") is not None or not c.get("log"):
+            values.minimum_scale = c.get("min", 0)
         values.has_major_gridlines = False
-        values.visible = False
+        if c.get("log"):
+            log_axis(values)
+        if line:  # a line needs its scale: a light value axis with faint gridlines
+            values.has_major_gridlines = True
+            values.major_gridlines.format.line.color.rgb = rgb("E9ECEF")
+            values.tick_labels.font.size = Pt(font - 1)
+            values.tick_labels.font.color.rgb = rgb("6B7280")
+            values.tick_labels.number_format, values.tick_labels.number_format_is_linked = c.get("axisFormat", fmt), False
+            values.format.line.fill.background()
+            if c.get("step"):
+                values.major_unit = c["step"]
+        else:
+            values.visible = False
         cats = ch.category_axis
         cats.format.line.color.rgb = rgb(st["axis"])
         cats.tick_labels.font.size = Pt(font)
         cats.has_major_gridlines = False
-        if c.get("type") == "bar":
+        if horizontal:
             cats.reverse_order = True  # first category on top
-        # python-pptx writes negative axis ids; the schema wants unsigned ints.
-        for el in ch._chartSpace.xpath(".//c:axId | .//c:crossAx"):
-            el.set("val", str(abs(int(el.get("val")))))
+        tidy_chart(ch)
         return frame
 
     def takeaway(self, slide, text, limit):
@@ -302,7 +417,8 @@ def read_deck(path):
     names of its "!!" objects, and whether it has speaker notes."""
     out = []
     for slide in Presentation(path).slides:
-        info = {"title": "", "takeaway": "", "limit": "", "desc": "", "names": set(), "notes": False}
+        info = {"title": "", "takeaway": "", "limit": "", "desc": "", "source": "", "names": set(), "notes": False,
+                "layout": slide.slide_layout.name}
         for sh in slide.shapes:
             if sh.is_placeholder and sh.placeholder_format.type in TITLES and sh.has_text_frame:
                 info["title"] = " ".join(sh.text_frame.text.split())
@@ -314,6 +430,8 @@ def read_deck(path):
                 info["limit"] = paras[1] if len(paras) > 1 else ""
             if sh.name == "!!steps_desc" and sh.has_text_frame:
                 info["desc"] = " ".join(sh.text_frame.text.split())
+            if sh.name == "Source" and sh.has_text_frame:
+                info["source"] = " ".join(sh.text_frame.text.split())
         if slide.has_notes_slide and slide.notes_slide.notes_text_frame.text.strip():
             info["notes"] = True
         out.append(info)
@@ -336,14 +454,20 @@ def match(gen, edt):
         used_g.add(gi)
         used_e.add(ei)
         m[ei] = gi
-    # A slide with little to match on (a retitled section divider) still pairs up when both its
-    # neighbours did: edited e-1, e+1 matched to generated g-1, g+1.
-    for ei in range(len(edt)):
-        if ei in m or ei - 1 not in m or ei + 1 not in m:
-            continue
-        g = m[ei - 1] + 1
-        if m[ei + 1] == g + 1 and g not in m.values():
-            m[ei] = g
+    # A slide with little to match on (a retitled or translated section divider) still pairs up with
+    # the generated slide in the same spot: both neighbours matched (e-1, e+1 to g-1, g+1), or one
+    # neighbour matched and the layouts agree, which also covers the first and last slides.
+    for _ in range(2):
+        for ei in range(len(edt)):
+            if ei in m:
+                continue
+            for g, both in ((m[ei - 1] + 1 if ei - 1 in m else None, m.get(ei + 1) == (m[ei - 1] + 2 if ei - 1 in m else None)),
+                            (m[ei + 1] - 1 if ei + 1 in m else None, False)):
+                if g is None or g < 0 or g >= len(gen) or g in m.values():
+                    continue
+                if both or gen[g]["layout"] == edt[ei]["layout"]:
+                    m[ei] = g
+                    break
     return m
 
 
@@ -377,10 +501,10 @@ def diff(gen_path, edt_path):
             e = next(ei for ei, gi in m.items() if gi == g)
             print(f"- {gen[g]['title']}: {g + 1} -> {e + 1}")
         print()
-    rows = {"Titles": [], "Takeaways": [], "Limit lines": [], "Frame lines": []}
+    rows = {"Titles": [], "Takeaways": [], "Limit lines": [], "Frame lines": [], "Sources": []}
     for ei, gi in sorted(m.items()):
         g, e = gen[gi], edt[ei]
-        for key, field in (("Titles", "title"), ("Takeaways", "takeaway"), ("Limit lines", "limit"), ("Frame lines", "desc")):
+        for key, field in (("Titles", "title"), ("Takeaways", "takeaway"), ("Limit lines", "limit"), ("Frame lines", "desc"), ("Sources", "source")):
             if g[field] != e[field] and (g[field] or e[field]):
                 rows[key].append(f"- {ei + 1}: {g[field] or '(none)'}\n  -> {e[field] or '(removed)'}")
     for key, items in rows.items():

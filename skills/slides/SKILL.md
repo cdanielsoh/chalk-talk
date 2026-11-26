@@ -40,7 +40,7 @@ The story comes first and is settled in text, where changing it is cheap. Drawin
 4. **Draw.** A scene is one draw spec with `options.frames`, drawn on the 1920×1080 canvas; every piece that moves or changes is its own `d.part()`. A results slide is a drawing with `d.slot("chart", ...)` for the native chart. Render each drawing with `draw.mjs`, fix every layout warning, and look at the frames.
 5. **Build** with `slides.mjs deck.mjs --motion`.
    - Read the Morph summary against the storyboard. Each piece should do what the storyboard says. A piece that should hold but "crossfades" is drawn differently between frames; draw it identically.
-   - Look at the `motion/` pictures for every flight warning: a piece that crosses other content on its way needs a different start, end or z-order.
+   - Fix every Morph warning, and look at its `motion/` picture: a piece that runs over others needs a different start, end or route; one that shows through a crossfade needs its cover to hold (put the changing text in its own part); a stacking swap needs the same drawing order in both frames. A "gather or shuffle" note is fine when the storyboard says so.
 6. **Look at the slides.** Convert to images (`soffice --headless --convert-to pdf`, then `pdftoppm -jpeg -r 60`) and view every slide. Check:
    - the title band is clear and the step bar sits under it;
    - each takeaway fits on one line;

@@ -10,7 +10,7 @@ export const brief = {
   length: 6,
 };
 
-export const options = { out: "out/agentcore-turn.pptx", eaFont: "Apple SD Gothic Neo" };
+export const options = { out: "out/agentcore-turn.{locale}.pptx", eaFont: "Apple SD Gothic Neo" };
 
 export default function (deck, { t }) {
   deck.section(t("How a chat turn runs", "채팅 한 턴이 도는 방식"));

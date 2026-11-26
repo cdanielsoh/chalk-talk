@@ -3,3 +3,6 @@ node_modules/
 skills/draw/examples/out/
 skills/slides/examples/out/
 __pycache__/
+skills/slides/examples/*.excalidraw
+skills/slides/examples/*.png
+skills/slides/examples/*.parts/
