@@ -15,6 +15,7 @@ export const brief = {
     "AgentCore Runtime beats running the loop in Lambda on the things that decide",
   ],
   arc: "evaluation",
+  config: ["AgentCore Runtime"],
   length: 9,
 };
 
@@ -52,7 +53,7 @@ export default function (deck, { t }) {
     }],
     takeaway: t("Cut model time first, with a smaller model or fewer rounds", "모델 시간을 먼저 줄입니다. 더 작은 모델이나 더 적은 라운드로 줄입니다"),
     limit: t("Limit: illustrative numbers, not a benchmark", "한계: 예시 수치이며 벤치마크가 아닙니다"),
-    source: t("Illustrative numbers for this example", "이 예시를 위한 수치"),
+    source: t("Illustrative numbers for one turn on AgentCore Runtime", "AgentCore Runtime 한 턴의 예시 수치"),
   });
   // The options against the criteria the decision weighs, the winner in each row marked.
   deck.slide({

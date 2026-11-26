@@ -3,7 +3,7 @@
 A deck spec is an ES module. `slides.mjs` imports it, calls the default export with a `deck` to fill, renders the drawings it names, and writes the `.pptx` with python-pptx. Specs, and the draw specs they name, may import their own helpers by relative path.
 
 ```js
-export const brief = { title: "…", audience: "…", ask: "…", argument: ["claim 1", "claim 2"], arc: "evaluation", length: 20 };
+export const brief = { title: "…", audience: "…", ask: "…", argument: ["claim 1", "claim 2"], arc: "evaluation", options: ["RLM", "Managed KB"], config: ["Haiku 5.5"], length: 20 };
 export const options = { template: "corp.pptx", layouts: { content: "Title Only", section: "Section Header Option 2", cover: "Title Slide 1B" }, eaFont: "Apple SD Gothic Neo", locale: "ko", out: "out/deck.pptx" };
 
 export default function (deck, { t, locale }) {
@@ -26,6 +26,7 @@ Paths in the spec are relative to the spec file.
 | `title`, `audience`, `ask` | Printed at the top of the outline. `ask` is what the deck asks the audience to decide or do. |
 | `argument` | The claims the ask rests on, in order. Each content slide's `point` names the claim (1-based) it supports. The outline lists each claim's slides; the lint warns on a slide without a point, a claim without slides, a claim shown only by charts, and a slide that goes back to an earlier claim. |
 | `arc` | `"evaluation"`, `"explainer"` or `"proposal"` ([narrative.md](narrative.md)). An evaluation without an options table gets a warning. |
+| `options` | The designs an evaluation weighs, by the names their dividers use (`["RLM", "Managed KB"]`). The lint warns when one has no divider naming it, or its chapter lacks a slide of how it works or a results slide. |
 | `config` | The configuration the ask recommends, as the words the slides use for it (`["Haiku 5.5"]`). A results slide whose title, takeaway, source and chart labels mention none of them gets a warning: show the recommended configuration, or say which one it is. |
 | `length` | The slide budget; the story lint warns when the deck is longer. |
 
