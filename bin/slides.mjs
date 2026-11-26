@@ -2,11 +2,12 @@
 // Build a PowerPoint deck from a deck spec, or list a template's layouts.
 //
 //   slides.mjs <deck.mjs> [--out FILE.pptx] [--locale ko] [--no-lint] [--motion]
-//   slides.mjs outline <deck.mjs> [--locale ko]   the story only: titles, steps, frame lines, takeaways
+//   slides.mjs outline <deck.mjs> [--locale ko] [--blind]   the story only: titles, steps, frame lines, takeaways
 //   slides.mjs layouts <template.pptx>
+//   slides.mjs render <deck.pptx> [--dpi 60]   slide images and a contact sheet, via LibreOffice
 //   slides.mjs diff <generated.pptx> <edited.pptx>   what was changed by hand, to learn the house style
 //
-// A deck spec is an ES module without imports (see skills/slides/reference/api.md):
+// A deck spec is an ES module (see skills/slides/reference/api.md):
 //
 //   export const options = { template: "corp.pptx", layouts: { content: "Title Only" }, eaFont: "Apple SD Gothic Neo" };
 //   export default function (deck, { t }) {
@@ -21,21 +22,24 @@
 // each transition halfway through to <out>.build/motion/.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { PLUGIN_ROOT, PYTHON, SETUP, fail } from "../lib/home.mjs";
+import { HOME, PLUGIN_ROOT, PYTHON, SETUP, fail } from "../lib/home.mjs";
 import { openExcalidraw } from "../lib/harness.mjs";
 import { loadSpec, renderSpec, settings, shown } from "../lib/render.mjs";
 import { checkMotion, printTransitions, renderMotion, transitions } from "../lib/slides/motion.mjs";
-import { outline, storyLint } from "../lib/slides/story.mjs";
+import { agendaItems, outline, parseRules, storyLint } from "../lib/slides/story.mjs";
 
 const BUILD = path.join(PLUGIN_ROOT, "lib", "slides", "build.py");
 
-function python(args) {
+function python(args, capture = false) {
   if (!fs.existsSync(PYTHON)) {
     console.error(`error: python-pptx is not installed. Run once: ${SETUP}`);
     process.exit(2);
   }
+  if (capture) return execFileSync(PYTHON, [BUILD, ...args], { encoding: "utf8" });
   execFileSync(PYTHON, [BUILD, ...args], { stdio: "inherit" });
+  return null;
 }
 
 class Deck {
@@ -48,9 +52,25 @@ class Deck {
     return this.locale === "ko" && ko !== undefined ? ko : en;
   }
 
+  // The title slide. o: subtitle, fill ({placeholder idx: text}, e.g. the presenter's name and role;
+  // `slides.mjs layouts` lists the idx), boxes (title/subtitle/idx overrides: x, y, w, h, pt).
+  cover(title, o = {}) {
+    this.slides.push({ kind: "cover", title, transition: o.transition ?? "fade", ...o });
+  }
+
+  // The agenda: the section titles, numbered. o.title defaults to "Agenda" / "목차".
+  agenda(o = {}) {
+    this.slides.push({ kind: "agenda", ...o, title: o.title ?? this.t("Agenda", "목차"), transition: o.transition ?? "fade" });
+  }
+
   // A chapter divider. Fade by default, so the motion stops between chapters.
   section(title, o = {}) {
-    this.slides.push({ kind: "section", title, transition: o.transition ?? "fade" });
+    this.slides.push({ kind: "section", title, transition: o.transition ?? "fade", ...(o.boxes ? { boxes: o.boxes } : {}) });
+  }
+
+  // The last slide: thanks, Q&A or contact details. o: fill, boxes, as for the cover.
+  closing(title, o = {}) {
+    this.slides.push({ kind: "closing", title, transition: o.transition ?? "fade", ...o });
   }
 
   // A Morph build: one slide per frame of the scene spec. o: title, steps (the breadcrumb items),
@@ -60,8 +80,10 @@ class Deck {
   }
 
   // One content slide. o: title, draw (a draw spec without frames; its parts, or the whole drawing,
-  // become pictures), charts ([{name, slot | x, y, w, h, type, categories, series, ...}]: native
-  // charts, placed in the drawing's d.slot() or at the given pixels), takeaway, limit, source, transition.
+  // become pictures), params (passed to the drawing as kit.params), charts ([{name, slot | x, y, w, h,
+  // type, categories, series, ...}]: native charts, placed in the drawing's d.slot() or at the given
+  // pixels), tables ([{name, slot | x, y, w, h, header, rows, ...}]), point, takeaway, limit, source,
+  // transition.
   slide(o = {}) {
     this.slides.push({ kind: "slide", ...o });
   }
@@ -73,20 +95,23 @@ const pictures = (f) =>
     ? Object.entries(f.manifest).map(([part, m]) => ({ name: `!!${f.name}_${part}`, label: part, png: path.resolve(m.png), x: m.x, y: m.y, w: m.w, h: m.h }))
     : [{ name: `!!${f.name}`, label: f.name, png: path.resolve(f.whole.png), x: f.whole.x, y: f.whole.y, w: f.whole.w, h: f.whole.h }];
 
-// Native charts, placed in a slot of the drawing or at explicit pixels. The name is what Morph
-// matches, so a chart that keeps its name on adjacent slides animates from one to the next.
-function charts(list, slots, where) {
+// Native charts and tables, placed in a slot of the drawing or at explicit pixels. The name is what
+// Morph matches, so a chart that keeps its name on adjacent slides animates from one to the next.
+function placed(list, slots, where, what) {
   return (list ?? []).map((c) => {
     const at = c.slot ? slots?.[c.slot] : c;
     if (!at || at.x === undefined) {
       const known = Object.keys(slots ?? {});
-      throw new Error(`${where}: chart "${c.name ?? c.slot}" needs a slot from the drawing (${known.join(", ") || "none drawn"}) or x, y, w, h`);
+      throw new Error(`${where}: ${what} "${c.name ?? c.slot}" needs a slot from the drawing (${known.join(", ") || "none drawn"}) or x, y, w, h`);
     }
-    if (!c.categories?.length || !c.series?.length) throw new Error(`${where}: chart "${c.name ?? c.slot}" needs categories and series`);
+    if (what === "chart" && (!c.categories?.length || !c.series?.length)) throw new Error(`${where}: chart "${c.name ?? c.slot}" needs categories and series`);
+    if (what === "table" && !c.rows?.length) throw new Error(`${where}: table "${c.name ?? c.slot}" needs rows`);
     const { slot, ...rest } = c;
     return { ...rest, name: `!!${c.name ?? slot}`, label: c.name ?? slot, x: at.x, y: at.y, w: at.w, h: at.h };
   });
 }
+const charts = (list, slots, where) => placed(list, slots, where, "chart");
+const tables = (list, slots, where) => placed(list, slots, where, "table");
 
 function parseArgs(argv) {
   const flags = {};
@@ -96,7 +121,8 @@ function parseArgs(argv) {
     if (!a.startsWith("--")) inputs.push(a);
     else if (a === "--no-lint") flags.lint = false;
     else if (a === "--motion") flags.motion = true;
-    else if (a === "--out" || a === "--locale") flags[a.slice(2)] = argv[++i];
+    else if (a === "--blind") flags.blind = true;
+    else if (a === "--out" || a === "--locale" || a === "--dpi") flags[a.slice(2)] = argv[++i];
     else throw new Error(`unknown option ${a}`);
   }
   return { flags, inputs };
@@ -114,9 +140,33 @@ async function story(input, flags) {
   return { o, brief: mod.brief ?? null, locale, deck };
 }
 
-const warnStory = (deck, brief, locale) => {
-  for (const w of storyLint(deck.slides, { brief, locale })) console.log(`  story: ${w}`);
-};
+// The style files, in the order they apply: the plugin's default, the user's, the project's.
+const styleFiles = (dir) =>
+  [
+    path.join(PLUGIN_ROOT, "skills", "slides", "reference", "style.md"),
+    path.join(os.homedir(), ".config", "excalidraw-aws-arch", "style.md"),
+    path.join(dir, "deck-style.md"),
+  ].filter((f) => fs.existsSync(f));
+
+// The template's title and text boxes per slide role, so the lint can check fit before building.
+function templateBoxes(o, dir) {
+  if (!fs.existsSync(PYTHON)) return null;
+  const template = o.template ? path.resolve(dir, o.template) : "-";
+  try {
+    return JSON.parse(python(["boxes", template, JSON.stringify(o.layouts ?? {})], true));
+  } catch (e) {
+    console.log(`  note: couldn't read the template's boxes (${String(e.message).split("\n")[0]}); titles aren't checked for fit`);
+    return null;
+  }
+}
+
+function warnStory(input, { o, brief, locale, deck }) {
+  const dir = path.dirname(path.resolve(input));
+  const rules = parseRules(styleFiles(dir).map((f) => fs.readFileSync(f, "utf8")));
+  const list = storyLint(deck.slides, { brief, locale, boxes: templateBoxes(o, dir), rules });
+  for (const w of list) console.log(`  story: ${w}`);
+  return list.length;
+}
 
 async function build(input, flags) {
   const { o, brief, locale, deck } = await story(input, flags);
@@ -126,47 +176,66 @@ async function build(input, flags) {
   const named = (flags.out ? path.resolve(flags.out) : at(o.out)) ?? path.join(dir, `${path.basename(input).replace(/\.m?js$/, "")}.pptx`);
   const out = named.replaceAll("{locale}", locale);
   const work = out.replace(/\.pptx$/, "") + ".build";
-  warnStory(deck, brief, locale);
+  const counts = { story: warnStory(input, { o, brief, locale, deck }), layout: 0, morph: 0, space: 0 };
 
   const plan = [];
   let session = null;
   // Draw specs render on the 1920x1080 deck canvas, into <work>/drawings.
-  const render = async (file) => {
+  // A spec drawn more than once with different params gets a file of its own per use; its pictures
+  // keep the spec's name, so the same part on adjacent slides still morphs.
+  const uses = {};
+  const render = async (file, params) => {
     const spec = at(file);
     const opts = (await loadSpec(spec)).options ?? {};
     if ((opts.preset ?? "deck") !== "deck") throw new Error(`${file}: slide drawings use the deck preset (1920x1080 slide pixels)`);
     session ??= await openExcalidraw({ scale: settings("deck").scale });
-    const drawFlags = { locale, out: path.join(work, "drawings"), ...(flags.lint === false ? { lint: false } : {}) };
-    return { frames: await renderSpec(session.page, spec, drawFlags), opts };
+    const base = path.basename(spec).replace(/\.m?js$/, "");
+    uses[spec] = (uses[spec] ?? 0) + 1;
+    const drawFlags = {
+      locale,
+      out: path.join(work, "drawings"),
+      ...(flags.lint === false ? { lint: false } : {}),
+      ...(params ? { params, stem: `${base}~${uses[spec]}` } : {}),
+    };
+    const frames = await renderSpec(session.page, spec, drawFlags);
+    counts.layout += frames.reduce((a, f) => a + (f.warnings?.length ?? 0), 0);
+    return { frames, opts };
   };
   const text = (s) => ({ takeaway: s.takeaway ?? null, limit: s.limit ?? null, source: s.source ?? null });
+  const extra = (s) => ({ ...(s.subtitle ? { subtitle: s.subtitle } : {}), ...(s.fill ? { fill: s.fill } : {}), ...(s.boxes ? { boxes: s.boxes } : {}) });
   try {
     for (const s of deck.slides) {
-      if (s.kind === "section") {
-        plan.push(s);
+      if (s.kind === "section" || s.kind === "cover" || s.kind === "closing") {
+        plan.push({ kind: s.kind, title: s.title ?? null, transition: s.transition, ...extra(s), ...text(s) });
+      } else if (s.kind === "agenda") {
+        plan.push({ kind: "agenda", title: s.title, transition: s.transition, items: agendaItems(deck.slides), ...extra(s) });
       } else if (s.kind === "scene") {
-        const { frames } = await render(s.spec);
+        const { frames } = await render(s.spec, s.params);
         if (frames[0].frame === null) throw new Error(`${s.spec}: a scene needs options.frames`);
         if (s.frames && s.frames.length !== frames.length) {
           throw new Error(`${s.spec}: draws ${frames.length} frame(s), but the deck gives ${s.frames.length} frame line(s)`);
         }
+        const sceneId = plan.length;
         for (const [i, f] of frames.entries()) {
           if (!f.manifest) throw new Error(`${s.spec}: frame ${i + 1} has no parts; name them with d.part()`);
           plan.push({
             kind: "content",
+            scene: sceneId,
             title: s.title,
             transition: s.transition ?? "morph",
             transitionSet: s.transition !== undefined,
             steps: s.steps ? { items: s.steps, active: Math.min(i, s.steps.length - 1), desc: s.frames?.[i] ?? null } : null,
             pictures: pictures(f),
             charts: charts(s.charts, f.slots, `${s.spec} frame ${i + 1}`),
+            tables: tables(s.tables, f.slots, `${s.spec} frame ${i + 1}`),
+            area: STEPS_AREA,
             ...text(s),
           });
         }
       } else {
         let f = null;
         if (s.draw) {
-          const { frames } = await render(s.draw);
+          const { frames } = await render(s.draw, s.params);
           if (frames.length > 1) throw new Error(`${s.draw}: has frames; use deck.scene() for a Morph build`);
           f = frames[0];
         }
@@ -177,16 +246,19 @@ async function build(input, flags) {
           transitionSet: s.transition !== undefined,
           pictures: f ? pictures(f) : [],
           charts: charts(s.charts, f?.slots, s.draw ?? `slide "${s.title}"`),
+          tables: tables(s.tables, f?.slots, s.draw ?? `slide "${s.title}"`),
+          area: PLAIN_AREA,
           ...text(s),
         });
       }
     }
+    counts.space = warnSpace(plan);
     const moves = transitions(plan);
     if (session) await checkMotion(session.page, moves);
-    printTransitions(moves);
-    if (flags.motion && moves.length) {
+    counts.morph = printTransitions(moves);
+    if (flags.motion && moves.some((t) => !t.faded)) {
       session ??= await openExcalidraw({ scale: 1 });
-      const files = await renderMotion(session.page.context().browser(), moves, path.join(work, "motion"));
+      const files = await renderMotion(session.page.context().browser(), moves.filter((t) => !t.faded), path.join(work, "motion"));
       console.log(`  ${files.length} transition(s) halfway -> ${shown(path.dirname(files[0]))}/`);
     }
   } finally {
@@ -195,23 +267,95 @@ async function build(input, flags) {
 
   fs.mkdirSync(work, { recursive: true });
   const planFile = path.join(work, "deck.json");
-  const doc = { out, template: at(o.template), eaFont: o.eaFont ?? null, layouts: o.layouts ?? {}, style: o.style ?? {}, slides: plan };
+  const doc = { out, template: at(o.template), eaFont: o.eaFont ?? null, layouts: o.layouts ?? {}, style: o.style ?? {}, slideNumbers: o.slideNumbers ?? false, slides: plan };
   fs.writeFileSync(planFile, `${JSON.stringify(doc, null, 1)}\n`);
   python([planFile]);
   console.log(`  plan: ${shown(planFile)}`);
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  console.log(`  warnings: ${counts.story} story, ${counts.layout} layout, ${counts.space} space, ${counts.morph} Morph${total ? "" : " (clean)"}`);
+}
+
+// The content area: between the step bar (or the title band) and the takeaway.
+const STEPS_AREA = { x: 89, y: 270, w: 1742, h: 580 };
+const PLAIN_AREA = { x: 89, y: 190, w: 1742, h: 660 };
+
+// A content slide whose drawing leaves much of the content area empty: the drawing is too small for
+// the room it has, or a band of the slide carries nothing. A scene builds up, so it's judged once, by
+// everything its frames draw.
+function warnSpace(plan) {
+  let n = 0;
+  const objs = (s) => [...(s.pictures ?? []), ...(s.charts ?? []), ...(s.tables ?? [])];
+  plan.forEach((s, i) => {
+    if (s.kind !== "content" || !s.area) return;
+    if (s.scene !== undefined && plan[i + 1]?.scene === s.scene) return; // judge a scene at its last frame
+    const items = (s.scene !== undefined ? plan.filter((p) => p.scene === s.scene).flatMap(objs) : objs(s)).filter((o) => o.w * o.h > 400);
+    if (!items.length) return;
+    const a = s.area;
+    const x1 = Math.max(a.x, Math.min(...items.map((o) => o.x)));
+    const y1 = Math.max(a.y, Math.min(...items.map((o) => o.y)));
+    const x2 = Math.min(a.x + a.w, Math.max(...items.map((o) => o.x + o.w)));
+    const y2 = Math.min(a.y + a.h, Math.max(...items.map((o) => o.y + o.h)));
+    const used = Math.max(0, x2 - x1) * Math.max(0, y2 - y1) / (a.w * a.h);
+    const below = a.y + a.h - y2;
+    const msgs = [];
+    if (used < 0.45) msgs.push(`the drawing spans ${Math.round(used * 100)}% of the content area: scale it up or give it more to show`);
+    else if (below > 0.3 * a.h) msgs.push(`the lowest ${Math.round(below)} px of the content area are empty: spread the drawing down or move it to the middle`);
+    for (const m of msgs) {
+      console.log(`  space: slide ${i + 1}: ${m}`);
+      n += 1;
+    }
+  });
+  return n;
+}
+
+// Slide images through LibreOffice, with a font config that sees the system's fonts (without it,
+// Hangul renders blank), and a contact sheet of the whole deck.
+function renderDeck(file, flags) {
+  const deck = path.resolve(file);
+  if (!fs.existsSync(deck)) throw new Error(`${file}: no such deck`);
+  const which = (cmd, extra = []) => [cmd, ...extra].find((c) => { try { execFileSync("/bin/sh", ["-c", `command -v "${c}"`], { stdio: "ignore" }); return true; } catch { return fs.existsSync(c); } });
+  const soffice = which("soffice", ["/Applications/LibreOffice.app/Contents/MacOS/soffice"]);
+  if (!soffice) throw new Error("LibreOffice (soffice) isn't installed: brew install --cask libreoffice");
+  const pdftoppm = which("pdftoppm", ["/opt/homebrew/bin/pdftoppm"]);
+  if (!pdftoppm) throw new Error("pdftoppm isn't installed: brew install poppler");
+  const out = path.join(deck.replace(/\.pptx$/, "") + ".build", "render");
+  fs.rmSync(out, { recursive: true, force: true });
+  fs.mkdirSync(out, { recursive: true });
+  const conf = path.join(HOME, "fonts.conf");
+  const dirs = ["/System/Library/Fonts", "/System/Library/Fonts/Supplemental", "/Library/Fonts", path.join(os.homedir(), "Library", "Fonts"),
+    "/usr/share/fonts", "/usr/local/share/fonts", path.join(os.homedir(), ".fonts")].filter((d) => fs.existsSync(d));
+  fs.writeFileSync(conf, `<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig>\n${dirs.map((d) => `  <dir>${d}</dir>`).join("\n")}\n  <cachedir>${path.join(HOME, "fc-cache")}</cachedir>\n</fontconfig>\n`);
+  const profile = `file://${path.join(HOME, "lo-profile")}`;
+  execFileSync(soffice, [`-env:UserInstallation=${profile}`, "--headless", "--convert-to", "pdf", "--outdir", out, deck], {
+    stdio: "ignore", env: { ...process.env, FONTCONFIG_FILE: conf },
+  });
+  const pdf = path.join(out, path.basename(deck).replace(/\.pptx$/, ".pdf"));
+  if (!fs.existsSync(pdf)) throw new Error(`LibreOffice wrote no PDF for ${file}`);
+  execFileSync(pdftoppm, ["-jpeg", "-r", String(flags.dpi ?? 60), pdf, path.join(out, "s")]);
+  const images = fs.readdirSync(out).filter((f) => /^s-\d+\.jpg$/.test(f)).sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
+  // pdftoppm pads the number to the page count's width; make it two digits at least.
+  const named = images.map((f) => {
+    const to = `s-${String(Number(f.match(/\d+/)[0])).padStart(2, "0")}.jpg`;
+    if (to !== f) fs.renameSync(path.join(out, f), path.join(out, to));
+    return path.join(out, to);
+  });
+  python(["contact", path.join(out, "contact.jpg"), ...named]);
+  console.log(`${named.length} slides -> ${shown(out)}/ (s-01.jpg …, contact.jpg, ${path.basename(pdf)})`);
 }
 
 async function main() {
   const { flags, inputs } = parseArgs(process.argv.slice(2));
   if (inputs[0] === "layouts" && inputs.length === 2) return python(["layouts", path.resolve(inputs[1])]);
   if (inputs[0] === "diff" && inputs.length === 3) return python(["diff", path.resolve(inputs[1]), path.resolve(inputs[2])]);
+  if (inputs[0] === "render" && inputs.length === 2) return renderDeck(inputs[1], flags);
   if (inputs[0] === "outline" && inputs.length === 2) {
-    const { brief, locale, deck } = await story(inputs[1], flags);
-    console.log(outline(deck.slides, brief));
-    return warnStory(deck, brief, locale);
+    const st = await story(inputs[1], flags);
+    console.log(outline(st.deck.slides, st.brief, { blind: !!flags.blind }));
+    if (!flags.blind) warnStory(inputs[1], st);
+    return;
   }
   if (inputs.length !== 1) {
-    console.error("usage: slides.mjs <deck.mjs> [--out FILE.pptx] [--locale ko] [--no-lint] [--motion]  |  outline <deck.mjs>  |  layouts <template.pptx>  |  diff <generated.pptx> <edited.pptx>");
+    console.error("usage: slides.mjs <deck.mjs> [--out FILE.pptx] [--locale ko] [--no-lint] [--motion]  |  outline <deck.mjs> [--blind]  |  layouts <template.pptx>  |  render <deck.pptx> [--dpi 60]  |  diff <generated.pptx> <edited.pptx>");
     process.exit(1);
   }
   await build(inputs[0], flags);

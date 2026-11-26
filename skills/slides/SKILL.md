@@ -12,9 +12,10 @@ Drawings use the `draw` skill's layout API ([../draw/reference/api.md](../draw/r
 | Command | What it does |
 | --- | --- |
 | `node "<plugin-root>/bin/setup.mjs"` | Once per machine. Installs the drawing tools, the AWS icons and python-pptx (in its own venv). |
-| `node "<plugin-root>/bin/slides.mjs" outline <deck.mjs>` | The story alone: titles, steps, frame lines, takeaways, limits, sources, with the story warnings. Draws nothing. |
-| `node "<plugin-root>/bin/slides.mjs" <deck.mjs> [--motion] [--locale ko]` | Renders every drawing, prints what each Morph transition does, and writes the `.pptx`. `--motion` also writes each transition halfway through. |
-| `node "<plugin-root>/bin/slides.mjs" layouts <template.pptx>` | The template's layout names, for `options.layouts`. |
+| `node "<plugin-root>/bin/slides.mjs" outline <deck.mjs>` | The story alone: the argument map, then titles, steps, frame lines, tables, takeaways, limits, sources, with the story warnings. Draws nothing. `--blind` leaves out the brief and the argument, for the read-through test. |
+| `node "<plugin-root>/bin/slides.mjs" <deck.mjs> [--motion] [--locale ko]` | Renders every drawing, prints what each Morph transition does, and writes the `.pptx`. `--motion` also writes each transition halfway through. Ends with a count of story, layout, space and Morph warnings. |
+| `node "<plugin-root>/bin/slides.mjs" layouts <template.pptx>` | The template's layouts, and each one's placeholders (idx, box, size), for `options.layouts` and a cover's `fill`. |
+| `node "<plugin-root>/bin/slides.mjs" render <deck.pptx>` | Slide images (`s-01.jpg`, …) and `contact.jpg` of the whole deck through LibreOffice, with the fonts set up so Korean renders. |
 | `node "<plugin-root>/bin/slides.mjs" diff <generated.pptx> <edited.pptx>` | What the user changed by hand: cuts, additions, moves, retitles, takeaway edits. |
 | `node "<plugin-root>/bin/draw.mjs" <scene.mjs>` | One drawing on its own, every frame, with layout warnings. |
 
@@ -24,35 +25,41 @@ References: [reference/narrative.md](reference/narrative.md) (the story), [refer
 
 The story comes first and is settled in text, where changing it is cheap. Drawing starts only after the user has seen the outline.
 
-1. **Brief.** Find out who the audience is, what the deck asks them to decide or understand, the language and register, the length and the template. Take the content from the user's material (results, docs, code, an earlier deck) and never invent numbers. Ask only for what you can't infer.
-   - Read the user's style before writing anything: `~/.config/excalidraw-aws-arch/style.md`, and `deck-style.md` next to the deck spec if present. They override [reference/style.md](reference/style.md).
-2. **Storyline.** Write the deck spec (`deck.mjs`, next to the user's material, never inside the plugin) with `export const brief` and every slide's title, steps, frame lines, takeaway, limit and source. The drawings don't need to exist yet. Use [reference/narrative.md](reference/narrative.md) for the arc and the devices.
-   - Run `slides.mjs outline deck.mjs` and fix every story warning.
-   - **Checkpoint:** show the user the outline and wait for their changes. This is where slides get cut, merged and reordered.
+1. **Brief.** Find out who the audience is, what the deck asks them to decide or understand, the language and register, the length, the template, and who presents it (for the cover). Ask only for what you can't infer.
+   - Read the user's style before writing anything: `~/.config/excalidraw-aws-arch/style.md`, and `deck-style.md` next to the deck spec if present. They override [reference/style.md](reference/style.md), and their `lint` blocks turn on story checks.
+   - Read all of the material, and note each document's date. Where documents disagree, the newest measurement wins and the older figure is history. Take the ask from the latest dated decision or recommendation, not from the oldest overview. Never invent a number.
+   - Look for real runs to trace in the scenes: transcripts, logs, tool calls, an evaluated item with its answer. A scene built on a real run convinces; one built on a made-up example has to say so.
+2. **Storyline.** Write the deck spec (`deck.mjs`, next to the user's material, never inside the plugin): `export const brief` with the `argument`, the claims the ask rests on, in order; then every slide's title, steps, frame lines, takeaway, limit, source and `point` (the claim it supports). The drawings don't need to exist yet. Build it from the arc and the default slides in [reference/narrative.md](reference/narrative.md): for an evaluation, explain each failure before its chart, contrast two answers to one question, show how far an automated step can be trusted, and end on an options × criteria table, then the decision. Start with `deck.cover()` (and `deck.agenda()` with four or more sections), and end with `deck.closing()`.
+   - Run `slides.mjs outline deck.mjs` and fix every story warning: an untagged slide is a side investigation until it earns a claim, and a claim with only charts needs a slide that shows how it works or fails.
+   - **Fact check.** Give a subagent the outline and the material (paths, not your summary) and ask it to check every number against the material, flag any figure an older document gives where a newer one measured it, and check that each decision slide follows from the results slides before it, with the same configuration (model, option, region, cost basis). Fix what it finds.
+   - **Language check** (for a deck not in English): give a subagent `outline --blind` and the user's Writing rules, and ask it to mark every line a native speaker wouldn't say in a talk. Rewrite those lines.
+   - **Checkpoint:** show the user the outline and wait for their changes. This is where slides get cut, merged and reordered. Say which scenes trace a real run and which are illustrative, and ask for run logs that would ground the illustrative ones.
 3. **Storyboard each scene in words** before drawing it: what stays on the stage, and for each frame which piece holds, moves, changes state, enters or leaves ([reference/morph.md](reference/morph.md)). Put the storyboard in a comment at the top of the scene spec. Then check it against "What the eye follows" in morph.md:
    - What does the eye follow from frame to frame, and is that the thing the scene is about?
    - Does every move mean something the frame line says?
    - Does the layout read left to right in process order, with any boundary the story depends on drawn as a line?
-   - Does each frame add at most one short label?
+   - Does each frame add at most one short explanatory label?
    - Are the things being compared brought next to each other?
 
-   A storyboard where most pieces only rewrite their text is a table, not a scene; redo it. For a long or central scene, show the storyboard to the user.
-4. **Draw.** A scene is one draw spec with `options.frames`, drawn on the 1920×1080 canvas; every piece that moves or changes is its own `d.part()`. A results slide is a drawing with `d.slot("chart", ...)` for the native chart. Render each drawing with `draw.mjs`, fix every layout warning, and look at the frames.
-5. **Build** with `slides.mjs deck.mjs --motion`.
+   A storyboard where most pieces only rewrite their text is a table, not a scene; redo it. Use the real run's own values (the question, the documents it found, the answer) where the material has them, and give an illustrative scene a source that says so (`illustrative`, `예시`). For a long or central scene, show the storyboard to the user.
+4. **Draw.** A scene is one draw spec with `options.frames`, drawn on the 1920×1080 canvas; every piece that moves or changes is its own `d.part()`. A results slide is a drawing with `d.slot("chart", ...)` for the native chart; a table slide needs no drawing. Render each drawing with `draw.mjs`, fix every layout warning, and look at the frames. Keep text at the preset's sizes (22 px is 11 pt on the slide; nothing under 20 px), and fill the content area: a small drawing in a big empty slide reads as unfinished.
+5. **Build** with `slides.mjs deck.mjs --motion`, until its last line says `warnings: 0 story, 0 layout, 0 space, 0 Morph (clean)`.
    - Read the Morph summary against the storyboard. Each piece should do what the storyboard says. A piece that should hold but "crossfades" is drawn differently between frames; draw it identically.
-   - Fix every Morph warning, and look at its `motion/` picture: a piece that runs over others needs a different start, end or route; one that shows through a crossfade needs its cover to hold (put the changing text in its own part); a stacking swap needs the same drawing order in both frames. A "gather or shuffle" note is fine when the storyboard says so.
-6. **Look at the slides.** Convert to images (`soffice --headless --convert-to pdf`, then `pdftoppm -jpeg -r 60`) and view every slide. Check:
-   - the title band is clear and the step bar sits under it;
+   - Fix every Morph warning, and look at its `motion/` picture: a piece that runs over others needs a different start, end or route, or to be drawn under them; one that shows through a crossfade needs its cover to hold (put the changing text in its own part); a stacking swap needs the same drawing order in both frames. A "gather or shuffle" note is fine when the storyboard says so.
+   - A `space` warning means the drawing leaves much of the content area empty: draw it bigger, or give it more to show.
+6. **Look at the slides.** Run `slides.mjs render out/deck.pptx`, look at `contact.jpg`, then at every slide image. Check:
+   - each title fits its band, and the step bar sits under it;
    - each takeaway fits on one line;
-   - the drawings stay between the step bar and the takeaway, with nothing overlapping.
+   - the drawings stay between the step bar and the takeaway, with nothing overlapping, and the text is large enough to read from the back of the room.
 
-   Then give a subagent only the `outline` output and ask it to state what the deck recommends and why. If it can't, fix the story, not the drawings.
-7. **Hand over** the `.pptx` path, the slide count, and anything you assumed. Morph plays in PowerPoint; LibreOffice and Keynote fall back to a fade, so ask the user to play it in PowerPoint.
-8. **Learn from the user's edits.** When the user comes back with the deck they presented, run `slides.mjs diff <generated.pptx> <edited.pptx>`. Turn the pattern behind the edits, not the individual edits, into rules for their `style.md`. Propose the rules and write them only after the user agrees.
+   Then give a subagent only the `outline --blind` output and ask it what the deck recommends, and what the two strongest pieces of evidence are. If its answer doesn't match the brief's `ask`, fix the story, not the drawings.
+7. **Hand over** the `.pptx` path, the slide count, which scenes are illustrative, and anything you assumed. Morph plays in PowerPoint; LibreOffice and Keynote fall back to a fade, so ask the user to play it in PowerPoint.
+8. **Learn from the user's edits.** When the user comes back with the deck they presented, run `slides.mjs diff <generated.pptx> <edited.pptx>`. Turn the pattern behind the edits, not the individual edits, into rules for their `style.md`, with a `lint` line for any rule the story lint can check ([reference/api.md](reference/api.md#writing-rules)). Propose the rules and write them only after the user agrees.
 
 ## Rules that hold for every deck
 
 - **No speaker notes.** The builder writes none. Everything the audience needs is on the slide: the title, the frame line and the takeaway.
 - **One point per slide**, stated in the takeaway. A limit line only when the limit changes the decision.
-- **Scenes explain, results prove.** A mechanism gets a Morph scene of 2–6 frames with a step bar; a number gets a native chart in a drawn frame.
+- **Scenes explain, results prove.** A mechanism gets a Morph scene of 2–6 frames with a step bar; a number gets a native chart in a drawn frame; a choice between options gets a native table.
+- **Every content slide supports a claim** of the brief's argument, and the deck states each claim in the order the argument makes it.
 - **Keep the user's material and the template out of the plugin.** Specs, renders and decks live with the user's project.

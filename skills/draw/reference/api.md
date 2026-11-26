@@ -1,11 +1,11 @@
 # Layout API (`lib/diagram.mjs`)
 
-A spec is an ES module. `draw.mjs` imports it, creates one `Diagram` per locale, and calls the default export. The spec needs no imports:
+A spec is an ES module. `draw.mjs` imports it, creates one `Diagram` per locale, and calls the default export with the kit. The spec needs no imports; it may import its own helpers by relative path (`import { frame } from "./kit.mjs"`), for example a frame several slides share:
 
 ```js
 export const options = { locales: ["en", "ko"] };    // optional; see "Options" below
 
-export default function (d, { C, t, box, FADED, FONTS, GROUP_ICON, locale }) {
+export default function (d, { C, t, box, FADED, FONTS, GROUP_ICON, locale, params }) {
   d.awsCloud(250, 190, 1570, 660);
   const ROW = 420;
   const api = d.iconAt("Arch_Amazon-API-Gateway_64", 390, ROW, { title: ["Amazon", "API Gateway"] });
@@ -14,7 +14,7 @@ export default function (d, { C, t, box, FADED, FONTS, GROUP_ICON, locale }) {
 }
 ```
 
-Coordinates are scene pixels, with y increasing downwards. In the `deck` preset they are slide pixels on 1920×1080.
+Coordinates are scene pixels, with y increasing downwards. In the `deck` preset they are slide pixels on 1920×1080, where 1 px is 0.5 pt: text at the default 22 px is 11 pt, and the lint warns under 20 px (10 pt). `params` is what a deck slide passes with `params: {...}` (empty otherwise), so one spec can draw several variants of a slide.
 
 ## Options
 
@@ -33,7 +33,8 @@ Coordinates are scene pixels, with y increasing downwards. In the `deck` preset 
 | `svg` | `false` | Also write `.svg` |
 | `lint` | `true` | Print layout warnings |
 | `frames` | none | A count, or an array of frame names: draw the spec once per frame (see "Parts") |
-| `iconSize`, `titleSize`, `subSize`, `textSize`, `noteSize`, `groupTitleSize`, `labelSize` | 56, 18, 16, 18, 16, 18, 18 / 48, 15, 14, 16, 14, 16, 16 | |
+| `iconSize`, `titleSize`, `subSize`, `textSize`, `noteSize`, `groupTitleSize`, `labelSize` | 64, 24, 20, 22, 20, 22, 22 / 48, 15, 14, 16, 14, 16, 16 | |
+| `minFont` | `20` / none | The lint warns on text smaller than this |
 | `flowWidth`, `secondaryWidth`, `strokeWidth`, `groupStrokeWidth` | 2.5, 2, 2, 2 / 2, 1.5, 1.5, 1.5 | |
 
 Inside the spec, `d.o` holds the resolved options, for example `d.o.iconSize`.
@@ -75,7 +76,7 @@ Names are the official file names without `.svg`. An unknown name fails with sug
 
 | Call | |
 | --- | --- |
-| `d.rect(x, y, w, h, o)` | `o`: `stroke`, `fill`, `fillStyle`, `strokeWidth`, `dashed`, `round` (`false` = square corners), `label` (string or lines), `labelSize`, `labelColor`, `labelAlign`, `labelBold`, `valign`, `font`, `opacity`, `roughness`, `under` (draw behind everything) |
+| `d.rect(x, y, w, h, o)` | `o`: `stroke`, `fill`, `fillStyle`, `strokeWidth`, `dashed`, `round` (`false` = square corners), `label` (string or lines), `labelSize`, `labelColor` (default: the stroke colour, so a faint box gets a faint label), `labelAlign`, `labelBold`, `valign`, `font`, `opacity`, `roughness`, `under` (draw behind everything) |
 | `d.chip(cx, cy, w, h, label, o)` | Rounded grey chip centred on `(cx, cy)`, for stages, versions and endpoints |
 | `d.marker(x, y, w, h)` | Yellow highlight drawn behind everything |
 | `d.slot(name, x, y, w, h)` | A named region that isn't drawn: where `bin/slides.mjs` places a native chart. The drawing owns the position. |

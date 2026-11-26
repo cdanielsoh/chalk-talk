@@ -43,9 +43,9 @@ export default function (d, { t, frame, box, C }) {
 
   d.part("agent");
   const agent = d.rect(...AGENT, { fill: "#ffffff" });
-  d.text(935, ROW - 30, "Strands agent", { size: 20, align: "center" });
+  d.text(935, ROW - 32, "Strands agent", { size: 22, align: "center" });
   d.part("state");
-  d.text(935, ROW + 2, STATE[frame], { size: 18, color: C.sub, align: "center" });
+  d.text(935, ROW + 4, STATE[frame], { size: 20, color: C.sub, align: "center" });
 
   if (frame === 0) chip("prompt", ...AT_USER, t("prompt", "프롬프트"), C.accent);
   if (frame === 1 || frame === 2) chip("prompt", 845, 396, t("prompt", "프롬프트"), C.accent);

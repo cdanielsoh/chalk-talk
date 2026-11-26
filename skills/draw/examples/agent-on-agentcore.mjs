@@ -14,12 +14,12 @@ export default function (d, { t }) {
   // ── request: API Gateway (Cognito sign-in) to the chat handler ──────────────
   d.part("request");
   const api = d.iconAt("Arch_Amazon-API-Gateway_64", 390, ROW, { title: ["Amazon", "API Gateway"], sub: "REST · SSE" });
-  const cognito = d.icon("Arch_Amazon-Cognito_64", 390, 590, { title: "Amazon Cognito", sub: "user pool" });
+  const cognito = d.icon("Arch_Amazon-Cognito_64", 390, 625, { title: "Amazon Cognito", sub: "user pool" });
   const fn = d.iconAt("Arch_AWS-Lambda_64", 590, ROW, { title: "AWS Lambda", sub: "chat-handler" });
   d.connect(user, api);
   d.connect(api, fn);
   d.connect(api, cognito, { secondary: true });
-  d.note(402, 545, t("verify token", "토큰 검증"));
+  d.note(402, 580, t("verify token", "토큰 검증"));
 
   // ── agent: the runtime and the model ────────────────────────────────────────
   d.part("agent");

@@ -15,7 +15,7 @@ Everything runs from the plugin's `bin/`:
 | `node "<plugin-root>/bin/icons.mjs" <query> ...` | Finds icon names (`lambda`, `s3`, `"load balancer"`, `nat`). |
 | `node "<plugin-root>/bin/draw.mjs" <spec.mjs> [--out DIR]` | Renders a spec to `<name>.excalidraw` and `<name>.png`, plus `<name>.parts/` when the spec uses parts, and prints lint warnings. |
 
-The layout API is in [reference/api.md](reference/api.md). The worked example is [examples/agent-on-agentcore.mjs](examples/agent-on-agentcore.mjs): start every new spec from it.
+The layout API is in [reference/api.md](reference/api.md). The worked example is [examples/agent-on-agentcore.mjs](examples/agent-on-agentcore.mjs): start every new diagram from it. For a slide scene or a results frame in a deck, start from the `slides` skill's examples instead (`chat-turn.mjs`, `latency.mjs`).
 
 ## Workflow
 
@@ -34,7 +34,7 @@ The layout API is in [reference/api.md](reference/api.md). The worked example is
    - Groups enclose their contents with even margins, and nothing touches a group title.
    - Spacing is consistent and the eye can follow the main flow.
 
-   Fix and re-render; it usually takes 2–4 rounds. For a deck, also check that the drawing fits the content area (y 165–990) and leaves the title band clear.
+   Fix and re-render; it usually takes 2–4 rounds. For a deck slide, also check that the drawing fills the slide's content area: y 270–850 under a step bar, y 190–850 without one, between the title band and the takeaway.
 8. **Report** the paths (`.png`, `.excalidraw`, and `.parts/manifest.json` if there are parts), what the diagram shows, and anything you assumed.
 
 ## Conventions
@@ -67,7 +67,7 @@ These follow the AWS Architecture Icons PowerPoint toolkit, drawn by hand.
 | Canvas | 1920×1080 = the slide in pixels | Any size; start at (0, 0) |
 | Font | Nunito, Hangul in the system gothic | Excalifont, Hangul hand-drawn |
 | PNG | Transparent, 3× | White, 2× |
-| Sizes | Icons 56, titles 18, subs 16, arrows 2.5 | Icons 48, titles 15, subs 14, arrows 2 |
+| Sizes | Icons 64, titles 24, text 22, subs 20 (nothing under 20 px, 10 pt on the slide), arrows 2.5 | Icons 48, titles 15, subs 14, arrows 2 |
 
 Override any of these in `export const options` or on the command line, for example `--scale 1 --background --svg`.
 

@@ -7,55 +7,74 @@ A deck is an argument the audience follows without the presenter's notes. Settle
 Answer these before writing the first slide. Put them in `export const brief`.
 
 - **Audience:** who they are and what they already know. It decides the vocabulary and how much mechanism to show.
-- **The ask:** what they should decide, approve or understand at the end. Every slide either builds up to it or gets cut.
-- **Length:** the slide budget. A 30-minute slot is about 20–25 slides with scenes counted frame by frame.
+- **The ask:** what they should decide, approve or understand at the end. Every slide either builds up to it or gets cut. Take it from the latest dated recommendation in the material.
+- **The argument:** the claims the ask rests on, in the order the deck makes them, each a sentence the audience could repeat ("The current bot cites records as policy", "A tier filter in the search tool fixes it", "A stale reference page breaks every filtered design", …). Usually 5–9. Every content slide names the claim it supports (`point`); the outline lists each claim's slides, so a claim argued by ten slides or by none shows at once.
+- **The arc:** `evaluation`, `explainer` or `proposal` (below).
+- **Length:** the slide budget, with scenes counted frame by frame. Without one, a 30-minute slot is about 20–25 slides; the user's budget wins.
 - **Language and register.** In Korean, pick one register (polite `-니다` or plain `-다`) for titles, takeaways and frame lines.
-- **Material:** where every number and claim comes from. Each one gets a `source`.
+- **Material:** where every number and claim comes from. Each one gets a `source`. Note each document's date: when two disagree, the newer measurement wins.
 
 ## Arcs
 
-Pick the arc from the ask.
+Pick the arc from the ask. Each arc lists its default slides; drop one only for a reason you can state.
 
 **Evaluation and decision** (which option should we use?):
-1. Today: how it works now, and the problem in one picture.
-2. The test bed: what was measured, on what data, and its limits.
-3. The options, side by side on one slide.
-4. How answers are scored, shown on one concrete example.
-5. The overview result: one chart that names the deciding factor.
-6. One chapter per option, each a scene (how it works) and then a results slide. Order the chapters to build up to the winner.
-7. What breaks the winner (a new failure mode), and the fix with its result.
-8. Trade-offs: quality, speed, cost.
-9. The architecture to build.
-10. The decision, in one slide.
+1. Cover, then the agenda.
+2. Today: how it works now, in one picture, and every problem a later chapter solves. If chapter 7 fixes stale pages, the opening already shows how pages go stale. Name the current state neutrally.
+3. The test bed: what was measured, on what data, and its limits.
+4. The options, side by side on one slide.
+5. How answers are scored, shown on one concrete example (one question, two answers, the marks each gets).
+6. The overview result: one chart that names the deciding factor in its title.
+7. One chapter per option, built up to the winner: a scene of how it works on the running example, then its results. A side test (another model, a larger corpus, a variant) is one line on the main results slide or a limit, not a slide of its own, unless it changes the decision.
+8. What breaks the winner. First how it fails: a taxonomy of the failure (the five ways a page drifts) or the same question answered two ways. Then the chart.
+9. The fix: a scene of how it works, its result, and how far its automated step can be trusted (the extraction, classifier or judge it relies on, measured).
+10. Trade-offs: one options × criteria table, the measured value in each cell and the best in each row marked.
+11. The architecture to build.
+12. The decision, in one slide. It repeats only what earlier slides showed, with the same configuration.
+13. Closing.
 
-**System explainer** (how does this work?): the job it does, the parts on one stage, one request traced through them in a scene, what happens when something fails, what it costs and how it's operated.
+**System explainer** (how does this work?): cover; the job it does; the parts on one stage; one request traced through them in a scene; what happens when something fails; what it costs and how it's operated; closing.
 
-**Proposal** (approve this plan): the need, what we'll build (one architecture picture), how it works (one scene), what it takes (time, people, cost), the risks with mitigations, the ask.
+**Proposal** (approve this plan): cover; the need; what we'll build (one architecture picture); how it works (one scene); what it takes (time, people, cost, as a table); the risks with mitigations; the ask; closing.
 
 ## Devices
 
-- **One running example.** Trace the same concrete question or request through every option's scene. The audience compares mechanisms, not examples.
+- **One running example, from a real run.** Trace the same concrete question or request through every option's scene, with the run's own values: the question as asked, the documents it found, the answer it gave. The audience compares mechanisms, not examples. When the material has no run to trace, say so at the outline checkpoint and mark the scene's source as illustrative.
 - **Same input, two outputs.** A contrast slide where two designs answer the same question differently explains a failure faster than a chart.
 - **A fixed results frame.** Every results slide uses the same chart slot, legend and colours, so the eye goes straight to what changed.
 - **Build up to the winner.** Present the weaker options first. The winner's chapter then answers the questions the earlier ones raised.
 - **Name the deciding factor** in the overview result's title, and come back to it in each option's results.
+- **The trust slide.** When the recommendation leans on an automated step (extracting decisions, classifying documents, an LLM judge), show how accurate that step is, measured, before asking anyone to rely on it.
+- **The options table.** Options as columns, the criteria the decision weighs as rows (quality, speed, cost, operations, constraints such as region), measured values in the cells and the best in each row marked. It is the slide the decision is read from.
 
 ## Slide rules
 
-- **Titles** say the slide's point or name its subject plainly ("Current state: append-only knowledge base"). Use the established technical term over a metaphor of your own.
+- **Titles** say the slide's point or name its subject plainly ("The current append-only knowledge base"). Use the established technical term over a metaphor of your own. No code identifiers (`tier_basis`, `search_kb`, `Q096`) or option codes (`A1`) in titles, takeaways or frame lines: say what they mean ("where the value came from", "the search tool", "Managed KB"). Codes belong in chart labels and sources.
 - **One takeaway per content slide**, one line, one claim. If it needs a second clause, the second clause is probably another slide or nothing.
 - **A limit line** (`limit`) only when the limit changes how to read the result. Most slides have none.
 - **Frame lines** say what changes in that frame, in the order the audience sees it.
 - **No speaker notes.** If the presenter would have to say it, put it on the slide or cut it.
 - **Sources** on every slide with a number: the run, the dataset, the date.
 
+## Consistency
+
+Before the checkpoint, read the outline as the audience will, once for each of these:
+
+- **One value per number.** A figure that appears on two slides has the same value, unit and basis on both.
+- **The decision follows from the evidence.** Every choice on the decision slide (option, model, region, routing) is the one its results slide supports, in the same configuration. If a later chapter changes a recommendation (a smaller model is enough), update every earlier slide that stated it.
+- **Credit the right system.** A number in a takeaway belongs to the system the slide is about, not a sibling variant measured in the same test.
+- **The newest measurement.** An estimate is replaced by the measurement that came after it; a planning figure is labelled as one.
+
+The story lint checks what a program can: a metric in a takeaway that isn't in the slide's chart, repeated titles, missing points. The rest needs the fact-check subagent (SKILL.md, step 2).
+
 ## Cutting
 
-- Cut side investigations that don't change the decision: alternative test sets, per-category breakdowns, tools tried and dropped. Mention them in a sentence or leave them out.
+- Cut side investigations that don't change the decision: alternative test sets, per-category breakdowns, tools tried and dropped, variants of the winner, scale tests that change nothing. Mention them in a line on the main results slide, or leave them out. A slide with no `point` is a candidate.
+- Spend the slides saved on the explainers: how it works, how it fails, why it can be trusted.
 - Leave out the appendix unless the user asks for one.
 - Merge two slides that make the same point.
 - When over budget, cut whole slides rather than shrinking text.
 
 ## The read-through test
 
-Give a subagent only the `outline` output (titles, steps, frame lines, takeaways, limits) and ask: what does this deck recommend, and what are the two strongest pieces of evidence? If its answer doesn't match the brief's `ask`, fix the story: usually a missing overview, an option chapter without a result, or takeaways that describe instead of claim.
+Give a subagent only the `outline --blind` output (titles, steps, frame lines, tables, takeaways, limits, without the brief and the argument) and ask: what does this deck recommend, and what are the two strongest pieces of evidence? If its answer doesn't match the brief's `ask`, fix the story: usually a missing overview, an option chapter without a result, or takeaways that describe instead of claim.

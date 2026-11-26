@@ -1,15 +1,19 @@
 # Deck spec API (`bin/slides.mjs`)
 
-A deck spec is an ES module without imports. `slides.mjs` imports it, calls the default export with a `deck` to fill, renders the drawings it names, and writes the `.pptx` with python-pptx.
+A deck spec is an ES module. `slides.mjs` imports it, calls the default export with a `deck` to fill, renders the drawings it names, and writes the `.pptx` with python-pptx. Specs, and the draw specs they name, may import their own helpers by relative path.
 
 ```js
-export const brief = { title: "…", audience: "…", ask: "…", length: 20 };   // optional; read by `outline` and the story lint
-export const options = { template: "corp.pptx", layouts: { content: "Title Only", section: "Section Header Option 2" }, eaFont: "Apple SD Gothic Neo", locale: "ko", out: "out/deck.pptx" };
+export const brief = { title: "…", audience: "…", ask: "…", argument: ["claim 1", "claim 2"], arc: "evaluation", length: 20 };
+export const options = { template: "corp.pptx", layouts: { content: "Title Only", section: "Section Header Option 2", cover: "Title Slide 1B" }, eaFont: "Apple SD Gothic Neo", locale: "ko", out: "out/deck.pptx" };
 
 export default function (deck, { t, locale }) {
+  deck.cover(t("Chat agents on AgentCore", "AgentCore 위의 채팅 에이전트"), { fill: { 11: "Presenter", 12: "Role, Company" } });
+  deck.agenda();
   deck.section(t("How a chat turn runs", "채팅 한 턴이 도는 방식"));
-  deck.scene("chat-turn.mjs", { title, steps: ["① …", "② …"], frames: ["what frame 1 shows", "…"], takeaway, limit, source });
-  deck.slide({ title, draw: "latency.mjs", charts: [{ name: "latency", slot: "chart", categories, series }], takeaway, limit, source });
+  deck.scene("chat-turn.mjs", { point: 1, title, steps: ["① …", "② …"], frames: ["what frame 1 shows", "…"], takeaway, limit, source });
+  deck.slide({ point: 2, title, draw: "latency.mjs", charts: [{ name: "latency", slot: "chart", categories, series }], takeaway, limit, source });
+  deck.slide({ point: 3, title, tables: [{ name: "options", x: 160, y: 300, w: 1600, h: 420, header, rows, mark }], takeaway, source });
+  deck.closing(t("Thank you", "감사합니다"));
 }
 ```
 
@@ -20,6 +24,8 @@ Paths in the spec are relative to the spec file.
 | Key | |
 | --- | --- |
 | `title`, `audience`, `ask` | Printed at the top of the outline. `ask` is what the deck asks the audience to decide or do. |
+| `argument` | The claims the ask rests on, in order. Each content slide's `point` names the claim (1-based) it supports. The outline lists each claim's slides; the lint warns on a slide without a point, a claim without slides, a claim shown only by charts, and a slide that goes back to an earlier claim. |
+| `arc` | `"evaluation"`, `"explainer"` or `"proposal"` ([narrative.md](narrative.md)). An evaluation without an options table gets a warning. |
 | `length` | The slide budget; the story lint warns when the deck is longer. |
 
 ## `options`
@@ -27,21 +33,27 @@ Paths in the spec are relative to the spec file.
 | Key | Default | |
 | --- | --- | --- |
 | `template` | none | A `.pptx` or `.potx`. Its slides are dropped; masters, layouts, theme and embedded fonts stay. Without one, python-pptx's blank deck is widened to 16:9. |
-| `layouts` | `{ content: "Title Only", section: "Section Header" }` | Layout names for each role. List a template's with `slides.mjs layouts`. |
+| `layouts` | `{ content: "Title Only", section: "Section Header", cover: "Title Slide" }` | Layout names for each role: `content`, `section`, `cover`, `agenda` (default: the content layout) and `closing` (default: the section layout). List a template's with `slides.mjs layouts`. |
 | `eaFont` | none | The theme's East Asian font. Set it for Korean (`"Apple SD Gothic Neo"`, `"Malgun Gothic"`): many templates leave it empty. |
 | `locale` | `"en"` | The language `t(en, ko)` returns. `--locale` overrides it. |
 | `out` | `<spec name>.pptx` | The deck. `{locale}` in it becomes the locale (`out/deck.{locale}.pptx`), so each language builds to its own file. Renders and the plan go to `<out>.build/` next to it. |
+| `slideNumbers` | `false` | `true` adds the layout's slide-number placeholder to every slide but the cover; the source line then ends before the number. |
 | `style` | see below | Overrides for positions, sizes and colours. |
 
 ## Slides
 
 | Call | Slides | |
 | --- | --- | --- |
+| `deck.cover(title, o)` | 1 | The title slide. `o.subtitle` goes in the layout's subtitle; `o.fill` (`{ idx: text }`) fills other placeholders, such as the presenter's name and role (`slides.mjs layouts` lists each layout's idx). `"\n"` breaks a line. |
+| `deck.agenda(o)` | 1 | The section titles, numbered `01`, `02`, …, in the layout's body placeholder (or a text box). `o.title` defaults to "Agenda" / "목차". |
 | `deck.section(title, o)` | 1 | A chapter divider. Fade by default (`o.transition`), so the motion stops between chapters. |
-| `deck.scene(spec, o)` | one per frame | A Morph build of a draw spec with `options.frames`. `o.steps`: the breadcrumb items, one per frame; the frame's item is highlighted. `o.frames`: one line per frame saying what changes. Also `title`, `takeaway`, `limit`, `source`, `charts`, `transition`. |
-| `deck.slide(o)` | 1 | A content or results slide. `o.draw`: a draw spec without frames, whose parts (or whole drawing) become pictures. `o.charts`: native charts. Also `title`, `takeaway`, `limit`, `source`, `transition` (`"morph"` by default). |
+| `deck.scene(spec, o)` | one per frame | A Morph build of a draw spec with `options.frames`. `o.steps`: the breadcrumb items, one per frame; the frame's item is highlighted. `o.frames`: one line per frame saying what changes. Also `point`, `title`, `takeaway`, `limit`, `source`, `charts`, `tables`, `params`, `transition`. |
+| `deck.slide(o)` | 1 | A content, results or table slide. `o.draw`: a draw spec without frames, whose parts (or whole drawing) become pictures. `o.params`: passed to the drawing as `params` in its kit. `o.charts`: native charts; `o.tables`: native tables. Also `point`, `title`, `takeaway`, `limit`, `source`, `transition` (`"morph"` by default). |
+| `deck.closing(title, o)` | 1 | The last slide: thanks, Q&A or contact details. `o.fill` as for the cover. |
 
-Pictures are named `!!<spec name>_<part>` (or `!!<spec name>` without parts); charts `!!<chart name>`. Morph matches these names on adjacent slides. The step bar, frame line and takeaway are text boxes named `!!steps`, `!!steps_desc` and `!!takeaway`, so they morph as well.
+The cover, section, agenda and closing also take `boxes` (`{ title: { x, y, w, h, pt }, subtitle: {...}, <idx>: {...} }`), which the fit check uses in place of the template's boxes, for a title broken over two lines in a widened box.
+
+Pictures are named `!!<spec name>_<part>` (or `!!<spec name>` without parts); charts and tables `!!<name>`. Morph matches these names on adjacent slides. The step bar, frame line and takeaway are text boxes named `!!steps`, `!!steps_desc` and `!!takeaway`, so they morph as well. A spec drawn on two slides with different `params` keeps its picture names, so a frame the two share holds while the chart in it changes.
 
 ## Charts
 
@@ -62,6 +74,17 @@ Pictures are named `!!<spec name>_<part>` (or `!!<spec name>` without parts); ch
 - `null` is a missing bar, for a result that isn't in yet.
 - A `\n` in a category breaks the label. Value labels never wrap.
 
+## Tables
+
+```js
+{ name: "options", slot: "table", header: ["", "grep bot", "Managed KB"], rows: [["Quality", "0.72", "0.94"], ["Seconds per answer", "12", "14"]],
+  widths: [1.2, 1, 1], mark: [[0, 2]], font: 16, align: ["l", "c", "c"] }
+```
+
+- `slot` names a `d.slot()` in the slide's drawing; or give `x, y, w, h` in slide pixels. Rows take the height their text needs, from the top of the box.
+- `mark`: `[row, column]` cells (body rows, 0-based) in bold accent colour on a light fill, for the best value in each row.
+- No table style: a bold header over a dark rule, light rules between rows, the first column bold. A `\n` in a cell breaks the line.
+
 ## Draw specs for slides
 
 Scenes and slide drawings are ordinary draw specs ([../../draw/reference/api.md](../../draw/reference/api.md)) in the `deck` preset, where coordinates are slide pixels. On top of that:
@@ -74,7 +97,7 @@ Scenes and slide drawings are ordinary draw specs ([../../draw/reference/api.md]
 | `d.slot(name, x, y, w, h)` | A region that isn't drawn, where a native chart goes. |
 | `d.text(..., { bold: true })`, `d.rect(..., { labelBold: true })` | Bold in the PNG and SVG. The `.excalidraw` file stays regular, as Excalidraw has no weights. |
 
-Keep drawings between the step bar and the takeaway: y 270–850 on a scene slide, y 190–850 on a slide without steps.
+Keep drawings in the content area, between the step bar and the takeaway: y 270–850 on a scene slide, y 190–850 on a slide without steps. The build warns (`space`) when a drawing spans less than about half of it, or leaves its lowest third empty; a scene is judged by everything its frames draw.
 
 ## `style`
 
@@ -88,6 +111,47 @@ Positions are slide pixels on the 1920×1080 canvas, scaled to the template's wi
 | `source` | `x 1009, y 991, w 828, h 30`, 11 pt, `6B7280`, right-aligned | |
 | `morphDuration` | `1500` | Milliseconds |
 | `chart` | ink `1E1E1E`, axis `CED4DA`, gap 55, overlap −10, palette `74C0FC 1971C2 2F9E44 F08C00 9C36B5` | |
+| `table` | 16 pt, ink `1E1E1E`, rules `CED4DA` (header `495057`), marked cells `1971C2` on `E7F5FF` | |
+| `agenda` | `x 99, y 270, w 1700, h 580`, 24 pt, numbers `00B0F0` | Only when the agenda layout has no body placeholder |
+
+## Writing rules
+
+The story lint always checks structure, fit, identifiers and numbers:
+
+- **Fit:** titles, subtitles, filled placeholders and agenda items against the template's own boxes and font sizes (`build.py boxes`), and takeaways, limits, frame lines, steps and sources against the builder's boxes.
+- **Identifiers:** snake_case, camelCase, file names, function calls, item ids (`Q096`) and option codes (`A1`) in titles, takeaways, limits, frame lines and steps.
+- **Numbers:** a metric (`0.87`, `1.00`) in a results slide's title, takeaway or limit that isn't one of its chart's values, nor the difference of two.
+
+The rest are the user's: a style file turns them on in a `lint` block, one rule per line (`-rule` turns one off):
+
+````md
+```lint
+register polite
+no-clause-dashes
+no-arrows
+no-semicolons
+no-title-colons
+tilde-ranges
+few-parens
+short-dot-lists
+no-translationese
+```
+````
+
+| Rule | Warns on |
+| --- | --- |
+| `register polite` / `register plain` | A Korean title, takeaway, limit or frame line in the other register |
+| `no-clause-dashes` | An en or em dash, or a spaced hyphen, between clauses |
+| `no-arrows` | `→`, `->` and other arrows in a sentence |
+| `no-semicolons` | A semicolon |
+| `no-title-colons` | A colon in a title |
+| `tilde-ranges` | A numeric range written with a dash (`0.42–0.89`) |
+| `few-parens` | Parentheses in a title, or more than one pair in a line |
+| `short-dot-lists` | Four or more items strung with middle dots |
+| `no-translationese` | Two or more of ~에 대해, ~를 통해, ~에 의해 … in a line, or one in a title |
+| `identifiers` | On by default; `-identifiers` turns it off |
+
+Sources aren't checked: they are references, not prose.
 
 ## Output
 
@@ -95,10 +159,12 @@ Positions are slide pixels on the 1920×1080 canvas, scaled to the template's wi
 - `<out>.build/deck.json`: the plan handed to `lib/slides/build.py`.
 - `<out>.build/motion/NN-MM.png` (with `--motion`): each Morph transition halfway, at half size. Matched pieces sit at their midpoint, crossfades show both images at half opacity, entering and leaving pieces are half transparent, and each move is drawn from its start (dashed orange) to its end (solid green).
 
-Every build prints the story warnings, then one line per Morph transition: what `holds`, `moves`, `crossfades`, `enters` and `leaves`. It warns, from the pixels of each piece:
-- when a moving piece runs over pieces that stay on the slide (several crossing at once get one note: a gather or shuffle is usually deliberate);
+- `<out>.build/render/` (with `slides.mjs render`): `s-01.jpg`, … and `contact.jpg`, through LibreOffice.
+
+Every build prints the story warnings, the `space` warnings, then one line per Morph transition: what `holds`, `moves`, `crossfades`, `enters` and `leaves`. It warns, from the pixels of each piece:
+- when a moving piece runs over pieces that stay on the slide (thin lines such as group borders don't count, nor pieces it's drawn under; several crossing at once get one note: a gather or shuffle is usually deliberate);
 - when two overlapping pieces swap stacking order;
 - when a piece enters or leaves under a piece that crossfades, so it shows through halfway;
 - when most pieces change in place and little moves (the frame reads like a slide swap).
 
-A Morph that would carry nothing over (no picture or chart on both slides) becomes a fade and prints `fade N→M`; set `transition: "morph"` on the slide to keep Morph.
+A Morph that would carry nothing over (no picture, chart or table on both slides) becomes a fade, listed on one line; set `transition: "morph"` on the slide to keep Morph. The last line counts the warnings: `warnings: 0 story, 0 layout, 0 space, 0 Morph (clean)`.

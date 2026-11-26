@@ -3,18 +3,24 @@
 
   build.py <plan.json>                    -> plan["out"]
   build.py layouts <template>             layout names and their placeholders
+  build.py boxes <template|-> <layouts>   title and text boxes per slide role, as JSON, for the story lint
   build.py diff <generated> <edited>      what was changed by hand, as Markdown
+  build.py contact <out.jpg> <img>...     a contact sheet of slide images
 
 Plan: {"out", "template" (null: python-pptx's blank deck, widened to 16:9), "eaFont", "layouts": {role: name},
-"style": {...}, "slides": [slide, ...]}. A slide: {"kind": "content" | "section", "title",
+"style": {...}, "slideNumbers" (true), "slides": [slide, ...]}. A slide: {"kind": "content" | "section" |
+"cover" | "agenda" | "closing", "title", "subtitle", "fill": {placeholder idx: text}, "items" (agenda),
 "transition": "morph" | "fade" | null, "steps": {"items", "active", "desc"} | null,
-"pictures": [{"name", "png", "x", "y", "w", "h"}], "charts": [chart, ...], "takeaway", "limit", "source"}.
+"pictures": [{"name", "png", "x", "y", "w", "h"}], "charts": [chart, ...], "tables": [table, ...], "takeaway",
+"limit", "source"}. A table: {"name", "x", "y", "w", "h", "header", "rows", "widths", "font", "mark": [[row, col]],
+"align"}.
 A chart: {"name", "x", "y", "w", "h", "type": "column" | "bar", "categories", "series": [{"name", "values",
 "color"}], "format" ("0.00"), "max", "min" (0), "font" (12), "labels" (true)}. A None value is a missing bar.
 
 Coordinates are pixels on a 1920x1080 canvas, scaled to the template's slide width. Pictures keep their
 "!!" names, so PowerPoint's Morph matches them from slide to slide. No speaker notes are written.
 """
+import copy
 import json
 import sys
 
@@ -24,7 +30,7 @@ from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION, XL_MARKER_STYLE
 from pptx.enum.shapes import PP_PLACEHOLDER
-from pptx.enum.text import PP_ALIGN
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.util import Emu, Pt
 
@@ -53,8 +59,15 @@ STYLE = {
     # Native charts: no legend or gridlines (the drawing around the chart carries the legend), value
     # labels on the bars, a light category axis.
     "chart": {"ink": "1E1E1E", "axis": "CED4DA", "gap": 55, "overlap": -10, "palette": ["74C0FC", "1971C2", "2F9E44", "F08C00", "9C36B5"]},
+    # Native tables: no fills, a bold header over a dark rule, light rules between rows; marked cells
+    # (the winner in each column) bold in the accent colour.
+    "table": {"size": 16, "ink": "1E1E1E", "head": "1E1E1E", "rule": "CED4DA", "headRule": "495057", "mark": "1971C2", "markFill": "E7F5FF"},
+    # The agenda when its layout has no body placeholder: numbered section titles in the content area.
+    "agenda": {"x": 99, "y": 270, "w": 1700, "h": 580, "size": 24, "color": "1E1E1E", "number": "00B0F0"},
 }
-LAYOUTS = {"content": "Title Only", "section": "Section Header"}
+LAYOUTS = {"content": "Title Only", "section": "Section Header", "cover": "Title Slide"}
+# Roles without a layout of their own borrow one: the agenda a content layout, the closing a divider.
+FALLBACK = {"agenda": "content", "closing": "section"}
 TITLES = (PP_PLACEHOLDER.TITLE, PP_PLACEHOLDER.CENTER_TITLE)
 
 
@@ -197,6 +210,106 @@ def widen(prs):
                     ph._element.spPr.remove(xfrm)  # inherit the master's title band
 
 
+def set_lines(tf, text):
+    """Text with "\n" as separate paragraphs, keeping the placeholder's own formatting."""
+    lines = str(text).split("\n")
+    tf.text = lines[0]
+    for line in lines[1:]:
+        tf.add_paragraph().text = line
+
+
+def placeholder_list(slide):
+    return ", ".join(f"{ph.placeholder_format.idx} ({str(ph.placeholder_format.type).split(' ')[0].lower()})" for ph in slide.placeholders) or "none"
+
+
+def cell_rules(cell, bottom, width=1):
+    """A bottom rule on a table cell and no other borders."""
+    tcPr = cell._tc.get_or_add_tcPr()
+    for tag in ("lnL", "lnR", "lnT", "lnB"):
+        for el in tcPr.findall(f"{{{A}}}{tag}"):
+            tcPr.remove(el)
+    for tag in ("lnL", "lnR", "lnT", "lnB"):
+        ln = etree.Element(f"{{{A}}}{tag}", w=str(int(width * 12700)))
+        if tag == "lnB":
+            fill = etree.SubElement(ln, f"{{{A}}}solidFill")
+            etree.SubElement(fill, f"{{{A}}}srgbClr", val=bottom)
+        else:
+            etree.SubElement(ln, f"{{{A}}}noFill")
+        tcPr.insert(["lnL", "lnR", "lnT", "lnB"].index(tag), ln)  # schema order: lnL, lnR, lnT, lnB, ..., fill
+
+
+def overlaps(a, b):
+    return a["x"] < b["x"] + b["w"] and b["x"] < a["x"] + a["w"] and a["y"] < b["y"] + b["h"] and b["y"] < a["y"] + a["h"]
+
+
+def ph_attr(ph, path):
+    """An attribute from the placeholder's own XML, else from the master placeholder it inherits from."""
+    chain = [ph._element]
+    try:
+        base = ph._base_placeholder  # layout placeholder -> master placeholder
+        if base is not None:
+            chain.append(base._element)
+    except AttributeError:
+        pass
+    for el in chain:
+        v = el.xpath(path)
+        if v:
+            return v[0]
+    return None
+
+
+def ph_font_pt(ph, master):
+    """The first-level font size a placeholder gives its text: its list style, the master
+    placeholder's, then the master's title or body text style."""
+    sz = ph_attr(ph, "./p:txBody/a:lstStyle/a:lvl1pPr/a:defRPr/@sz")
+    if sz is None:
+        kind = "titleStyle" if ph.placeholder_format.type in TITLES else ("otherStyle" if ph.placeholder_format.type in (
+            PP_PLACEHOLDER.SLIDE_NUMBER, PP_PLACEHOLDER.DATE, PP_PLACEHOLDER.FOOTER) else "bodyStyle")
+        v = master._element.xpath(f"./p:txStyles/p:{kind}/a:lvl1pPr/a:defRPr/@sz")
+        sz = v[0] if v else "1800"
+    return int(sz) / 100
+
+
+def box_px(ph, px, master):
+    """A placeholder's box in canvas pixels, its text inset and font size."""
+    ins = ph_attr(ph, "./p:txBody/a:bodyPr/@lIns")
+    inset = (int(ins) if ins is not None else 91440) / px
+    return {"x": round(ph.left / px), "y": round(ph.top / px), "w": round(ph.width / px), "h": round(ph.height / px),
+            "inset": round(inset, 1), "pt": ph_font_pt(ph, master)}
+
+
+def role_boxes(template, roles):
+    """Per slide role: its layout's title, subtitle and text placeholders in canvas pixels, for the
+    story lint to check text widths before anything is built."""
+    prs = Presentation(template) if template else Presentation()
+    if not template:
+        widen(prs)
+    px = prs.slide_width / 1920
+    master = prs.slide_masters[0]
+    layouts = {l.name: l for l in master.slide_layouts}
+    names = {**LAYOUTS, **(roles or {})}
+    out = {}
+    for role in ("content", "section", "cover", "agenda", "closing"):
+        name = names.get(role) or names.get(FALLBACK.get(role))
+        layout = layouts.get(name)
+        if layout is None:
+            continue
+        info = {"layout": name, "placeholders": {}}
+        for ph in layout.placeholders:
+            t = ph.placeholder_format.type
+            b = box_px(ph, px, master)
+            if t in TITLES:
+                info["title"] = b
+            elif t == PP_PLACEHOLDER.SUBTITLE:
+                info["subtitle"] = b
+            elif t == PP_PLACEHOLDER.SLIDE_NUMBER:
+                info["number"] = b
+            if t not in (PP_PLACEHOLDER.DATE, PP_PLACEHOLDER.FOOTER, PP_PLACEHOLDER.SLIDE_NUMBER):
+                info["placeholders"][str(ph.placeholder_format.idx)] = {**b, "type": str(t).split(" ")[0].lower()}
+        out[role] = info
+    return out
+
+
 class Builder:
     def __init__(self, plan):
         self.plan = plan
@@ -220,10 +333,10 @@ class Builder:
         return Emu(round(v * self.px))
 
     def layout(self, role):
-        name = self.roles.get(role)
+        name = self.roles.get(role) or self.roles.get(FALLBACK.get(role))
         if name not in self.layouts:
             raise SystemExit(f'error: layout "{name}" (for {role} slides) is not in the template. '
-                             f"Layouts: {', '.join(self.layouts)}")
+                             f"Layouts: {', '.join(self.layouts)}. Set options.layouts.{role}.")
         return self.layouts[name]
 
     def textbox(self, slide, box, paras, name, align=None):
@@ -370,10 +483,142 @@ class Builder:
         box = {**tk, "h": tk["h2"] if limit else tk["h"]}
         self.textbox(slide, box, paras, "!!takeaway")
 
-    def add(self, s):
-        slide = self.prs.slides.add_slide(self.layout(s["kind"]))
+    def fill(self, slide, s):
+        """Title, subtitle and placeholders by idx ("fill": {idx: text}). A "\n" starts a new line."""
         if slide.shapes.title is not None and s.get("title"):
-            slide.shapes.title.text = s["title"]
+            set_lines(slide.shapes.title.text_frame, s["title"])
+        by_idx = {ph.placeholder_format.idx: ph for ph in slide.placeholders}
+        if s.get("subtitle"):
+            sub = next((ph for ph in slide.placeholders if ph.placeholder_format.type == PP_PLACEHOLDER.SUBTITLE), None)
+            if sub is None:
+                raise SystemExit(f'error: {s["kind"]} slide "{s.get("title")}": its layout has no subtitle placeholder; '
+                                 f"use fill with one of: {placeholder_list(slide)}")
+            set_lines(sub.text_frame, s["subtitle"])
+        for idx, text in (s.get("fill") or {}).items():
+            ph = by_idx.get(int(idx))
+            if ph is None or not ph.has_text_frame:
+                raise SystemExit(f'error: {s["kind"]} slide "{s.get("title")}": no text placeholder {idx}; '
+                                 f"the layout has: {placeholder_list(slide)}")
+            set_lines(ph.text_frame, text)
+        # boxes: a placeholder moved, resized or set in another size ({key: {x, y, w, h, pt}}), e.g. a
+        # two-line cover title in a wider box.
+        for key, b in (s.get("boxes") or {}).items():
+            if key == "title":
+                ph = slide.shapes.title
+            elif key == "subtitle":
+                ph = next((p for p in slide.placeholders if p.placeholder_format.type == PP_PLACEHOLDER.SUBTITLE), None)
+            else:
+                ph = by_idx.get(int(key))
+            if ph is None:
+                raise SystemExit(f'error: {s["kind"]} slide "{s.get("title")}": boxes.{key}: no such placeholder ({placeholder_list(slide)})')
+            x, y, w, h = (b.get(k) for k in ("x", "y", "w", "h"))
+            if any(v is not None for v in (x, y, w, h)):
+                left, top, width, height = ph.left, ph.top, ph.width, ph.height  # inherited from the layout
+                ph.left = self.emu(x) if x is not None else left
+                ph.top = self.emu(y) if y is not None else top
+                ph.width = self.emu(w) if w is not None else width
+                ph.height = self.emu(h) if h is not None else height
+            if b.get("pt"):
+                for p in ph.text_frame.paragraphs:
+                    for r in p.runs:
+                        r.font.size = Pt(b["pt"])
+
+    def agenda(self, slide, items):
+        """The section titles, numbered 01, 02, ..., in the layout's body placeholder, or in a text box."""
+        body = next((ph for ph in slide.placeholders if ph.placeholder_format.type in (PP_PLACEHOLDER.BODY, PP_PLACEHOLDER.OBJECT)
+                     and not ph.text_frame.text.strip()), None)
+        ag = self.style["agenda"]
+        if body is not None:
+            tf = body.text_frame
+            for i, item in enumerate(items):
+                p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+                num = p.add_run()
+                num.text = f"{i + 1:02d}   "
+                num.font.bold = True
+                num.font.color.rgb = rgb(ag["number"])
+                p.add_run().text = item
+            return
+        paras = [[(f"{i + 1:02d}   ", {"size": ag["size"], "color": ag["number"], "bold": True}), (item, {"size": ag["size"], "color": ag["color"]})]
+                 for i, item in enumerate(items)]
+        tb = self.textbox(slide, ag, paras, "Agenda")
+        for p in tb.text_frame.paragraphs:
+            p.space_after = Pt(ag["size"] * 0.8)
+
+    def table(self, slide, t):
+        """A native table: header row, body rows, optional column widths (relative), marked cells."""
+        st = self.style["table"]
+        header, rows = t.get("header"), t["rows"]
+        ncols = len(header or rows[0])
+        for r in rows:
+            if len(r) != ncols:
+                raise SystemExit(f'error: table {t["name"]}: a row has {len(r)} cells for {ncols} columns')
+        nrows = len(rows) + (1 if header else 0)
+        frame = slide.shapes.add_table(nrows, ncols, self.emu(t["x"]), self.emu(t["y"]), self.emu(t["w"]), self.emu(t["h"]))
+        frame.name = t["name"]
+        tbl = frame.table
+        # No table style: python-pptx's default is a banded blue one. Rules are drawn per cell.
+        tbl._tbl.tblPr.find(f"{{{A}}}tableStyleId").text = "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"
+        tbl.first_row = bool(header)
+        tbl.horz_banding = False
+        widths = t.get("widths") or [1] * ncols
+        total = sum(widths)
+        for k, wgt in enumerate(widths):
+            tbl.columns[k].width = self.emu(t["w"] * wgt / total)
+        size = t.get("font", st["size"])
+        marks = {(r, c) for r, c in (t.get("mark") or [])}
+        align = t.get("align") or ["l"] + ["c"] * (ncols - 1)
+        all_rows = ([header] if header else []) + rows
+        for ri, row in enumerate(all_rows):
+            is_head = header and ri == 0
+            body_ri = ri - (1 if header else 0)
+            for ci, text in enumerate(row):
+                cell = tbl.cell(ri, ci)
+                cell.margin_left = cell.margin_right = self.emu(12)
+                cell.margin_top = cell.margin_bottom = self.emu(6)
+                cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+                marked = not is_head and (body_ri, ci) in marks
+                set_lines(cell.text_frame, "" if text is None else str(text))
+                for p in cell.text_frame.paragraphs:
+                    p.alignment = {"l": PP_ALIGN.LEFT, "c": PP_ALIGN.CENTER, "r": PP_ALIGN.RIGHT}[align[ci]]
+                    for r in p.runs:
+                        r.font.size = Pt(size)
+                        r.font.bold = bool(is_head or marked or ci == 0)
+                        r.font.color.rgb = rgb(st["mark"] if marked else (st["head"] if is_head else st["ink"]))
+                if marked:
+                    cell.fill.solid()
+                    cell.fill.fore_color.rgb = rgb(st["markFill"])
+                else:
+                    cell.fill.background()
+                cell_rules(cell, bottom=(st["headRule"] if is_head else st["rule"]), width=2 if is_head else 1)
+        return frame
+
+    def slide_number(self, slide, layout):
+        """The layout's slide-number placeholder, with the number field: python-pptx doesn't copy it."""
+        src = next((ph for ph in layout.placeholders if ph.placeholder_format.type == PP_PLACEHOLDER.SLIDE_NUMBER), None)
+        if src is None:
+            return None
+        sp = copy.deepcopy(src._element)
+        txBody = sp.find(f"{{{P}}}txBody")
+        if txBody is None:
+            txBody = etree.SubElement(sp, f"{{{P}}}txBody")
+            etree.SubElement(txBody, f"{{{A}}}bodyPr")
+        for p in txBody.findall(f"{{{A}}}p"):
+            txBody.remove(p)
+        n = len(self.prs.slides)
+        sp.find(f"{{{P}}}nvSpPr/{{{P}}}cNvPr").set("id", str(slide.shapes._next_shape_id))
+        p = etree.SubElement(txBody, f"{{{A}}}p")
+        fld = etree.SubElement(p, f"{{{A}}}fld", id="{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}", type="slidenum")
+        etree.SubElement(fld, f"{{{A}}}rPr", lang="en-US")
+        etree.SubElement(fld, f"{{{A}}}t").text = str(n)
+        slide.shapes._spTree.append(sp)
+        return box_px(src, self.px, self.prs.slide_masters[0])
+
+    def add(self, s):
+        layout = self.layout(s["kind"])
+        slide = self.prs.slides.add_slide(layout)
+        self.fill(slide, s)
+        if s["kind"] == "agenda":
+            self.agenda(slide, s.get("items") or [])
         if s.get("steps"):
             self.steps(slide, s["steps"])
         for pic in s.get("pictures", []):
@@ -381,15 +626,22 @@ class Builder:
             shape.name = pic["name"]
         for c in s.get("charts", []):
             self.chart(slide, c)
+        for t in s.get("tables", []):
+            self.table(slide, t)
         if s.get("takeaway"):
             self.takeaway(slide, s["takeaway"], s.get("limit"))
-        if s.get("source"):
-            so = self.style["source"]
-            self.textbox(slide, so, [[(s["source"], {"size": so["size"], "color": so["color"]})]], "Source", PP_ALIGN.RIGHT)
         # Empty placeholders show "Click to add text" in the editor; remove them.
         for ph in list(slide.placeholders):
             if not ph.has_text_frame or not ph.text_frame.text.strip():
                 ph._element.getparent().remove(ph._element)
+        number = self.slide_number(slide, layout) if self.plan.get("slideNumbers", True) and s["kind"] != "cover" else None
+        if s.get("source"):
+            so = dict(self.style["source"])
+            if number and overlaps(so, number):
+                # Right-aligned slide numbers sit at the right end of their box: end the source before them.
+                right = number["x"] + number["w"] - number["inset"] - 3 * 0.6 * number["pt"] * 2 - 24
+                so["w"] = right - so["x"]
+            self.textbox(slide, so, [[(s["source"], {"size": so["size"], "color": so["color"]})]], "Source", PP_ALIGN.RIGHT)
         self.transition(slide, s.get("transition"))
 
     def build(self):
@@ -404,12 +656,40 @@ class Builder:
 
 
 def list_layouts(template):
+    """Layout names, and each layout's placeholders: idx (for "fill"), type, box in canvas pixels, size."""
     prs = Presentation(template)
+    px = prs.slide_width / 1920
     for mi, master in enumerate(prs.slide_masters):
         print(f"master {mi}" + (" (used for new slides)" if mi == 0 else ""))
         for layout in master.slide_layouts:
-            phs = ", ".join(f"{ph.placeholder_format.type}".split(" ")[0].lower() for ph in layout.placeholders)
-            print(f"  {layout.name}" + (f"  [{phs}]" if phs else ""))
+            print(f"  {layout.name}")
+            if mi:
+                continue
+            for ph in sorted(layout.placeholders, key=lambda p: (p.top or 0, p.left or 0)):
+                t = str(ph.placeholder_format.type).split(" ")[0].lower()
+                if t in ("date", "footer"):
+                    continue
+                b = box_px(ph, px, master)
+                print(f"      {ph.placeholder_format.idx:>3} {t:<13} x {b['x']}, y {b['y']}, {b['w']}x{b['h']}, {b['pt']:g} pt")
+
+
+def contact(out, images, cols=6):
+    """A contact sheet: the slide images in a grid, numbered, for one look at the whole deck."""
+    from PIL import Image, ImageDraw
+    ims = [Image.open(f).convert("RGB") for f in images]
+    if not ims:
+        raise SystemExit("error: no images")
+    w = 480
+    h = round(ims[0].height * w / ims[0].width)
+    rows = (len(ims) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * (w + 8) + 8, rows * (h + 30) + 8), "white")
+    draw = ImageDraw.Draw(sheet)
+    for i, im in enumerate(ims):
+        x, y = 8 + (i % cols) * (w + 8), 8 + (i // cols) * (h + 30)
+        sheet.paste(im.resize((w, h)), (x, y + 22))
+        draw.rectangle([x, y + 22, x + w - 1, y + 22 + h - 1], outline="#CED4DA")
+        draw.text((x, y + 4), str(i + 1), fill="#495057")
+    sheet.save(out, quality=85)
 
 
 def read_deck(path):
@@ -520,6 +800,12 @@ def diff(gen_path, edt_path):
 def main(argv):
     if len(argv) == 3 and argv[1] == "layouts":
         list_layouts(argv[2])
+        return
+    if len(argv) == 4 and argv[1] == "boxes":
+        print(json.dumps(role_boxes(None if argv[2] == "-" else argv[2], json.loads(argv[3]))))
+        return
+    if len(argv) >= 4 and argv[1] == "contact":
+        contact(argv[2], argv[3:])
         return
     if len(argv) == 4 and argv[1] == "diff":
         diff(argv[2], argv[3])

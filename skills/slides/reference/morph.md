@@ -17,7 +17,7 @@ A scene works when the audience can watch the step happen, with no reading neede
 1. **Follow one object.** Pick the thing the scene is about (the request, the document, the probe, the history being built) and let it travel through the process. The other pieces are the stage it passes.
 2. **Show state changes as shapes, not words:** filling up, rising out of a source, splitting, getting stamped, dropping into a bin. A box whose paragraph is rewritten is not a state change the audience can see.
 3. **Give space a meaning.** The process reads left to right, in the order the steps happen. A boundary the story depends on (what the system sees and what only the evaluator sees; inside the account and outside) is a visible line, with each side keeping its own pieces.
-4. **At most one new short label per frame.** The explanation goes in the frame line under the step bar. Names (models, services) are small badges on the pieces, not headlines.
+4. **At most one new short label per frame.** The explanation goes in the frame line under the step bar. Names (models, services) are small badges on the pieces, not headlines. In an architecture build-up, the components a frame adds carry their own names; the rule is about explanatory notes, so add one note per frame at most.
 5. **Bring compared things together.** When the point is a comparison (the evidence and the reply, before and after), carry one next to the other. Plan the layout so that path is clear; don't drop the carry because its path crosses a box.
 
 Two scenes that fail these, both from a real deck:
@@ -50,12 +50,13 @@ A good scene uses three or four kinds of move and runs 2–6 frames. Start from 
 - **Held pieces must be pixel-identical.** Draw them with the same calls and text in every frame. Element ids count within the part, so other parts don't disturb a held one. If the Morph summary says a piece "crossfades" when it should hold, something in it differs between frames.
 - **One part per moving piece.** Morph moves pictures, and each part is one picture. Anything that moves on its own needs its own part; anything that only ever moves together can share one.
 - **Z-order is drawing order.** Later parts sit on top, in every frame. To hide a piece under its source, draw it first.
-- **Mind the flight path.** Morph flies a piece in a straight line, over whatever lies between. `slides.mjs` compares the pixels along the way with the pieces that stay on the slide and warns when a flight runs over them; look at the `--motion` picture and move the start, the end or the route (for example, land the piece above an icon row, not across it). Several pieces crossing at once (a gather, a shuffle) get one note, since that's usually deliberate.
+- **Mind the flight path.** Morph flies a piece in a straight line, over whatever lies between. `slides.mjs` compares the pixels along the way with the pieces that stay on the slide (leaving out thin lines such as group borders, and pieces drawn above the flying one, which it passes behind) and warns when a flight runs over them; look at the `--motion` picture and move the start, the end or the route (for example, land the piece above an icon row, not across it). Several pieces crossing at once (a gather, a shuffle) get one note, since that's usually deliberate.
 - **A cover that crossfades shows what's under it.** A piece waiting under another (hidden) shows through halfway when the cover changes its look on the same transition. Keep the cover identical, and give its changing text a part of its own on top (the example's agent box holds while its state line crossfades).
 - **Keep the stacking order.** Morph takes the new slide's order at once, so two overlapping pieces that swap order make one jump over the other. Draw them in the same order in every frame.
 - **Arrows belong to a part.** An arrow drawn after `d.part("tools")` comes and goes with the tools. Put a connector in the part that appears last of the two it joins.
 - **Names are scoped by drawing.** Pictures are named `!!<spec>_<part>`, so two scenes can both have a `bench` without matching each other. To carry a piece across two scenes, draw both in one spec.
-- **Section dividers fade.** Use them between chapters so the motion stops. Any slide whose Morph would carry nothing over (no picture or chart on both slides) gets a fade too, unless its `transition` is set to `"morph"` explicitly.
+- **Section dividers fade.** Use them between chapters so the motion stops. Any slide whose Morph would carry nothing over (no picture, chart or table on both slides) gets a fade too, unless its `transition` is set to `"morph"` explicitly.
+- **Two results slides can morph** when they draw the same spec with different `params`: the frame keeps its picture names and holds, and a chart with the same name animates to its new values.
 
 ## Checking
 
