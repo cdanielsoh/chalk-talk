@@ -53,7 +53,7 @@ Paths in the spec are relative to the spec file.
 | `deck.slide(o)` | 1 | A content, results or table slide. `o.draw`: a draw spec without frames, whose parts (or whole drawing) become pictures. `o.params`: passed to the drawing as `params` in its kit. `o.charts`: native charts; `o.tables`: native tables. Also `point`, `title`, `takeaway`, `limit`, `source`, `transition` (`"morph"` by default). |
 | `deck.closing(title, o)` | 1 | The last slide: thanks, Q&A or contact details. `o.fill` as for the cover. The title is optional: `deck.closing({ fill })` for a layout that carries its own art and has no title placeholder. |
 
-The cover, section, agenda and closing also take `boxes` (`{ title: { x, y, w, h, pt }, subtitle: {...}, <idx>: {...} }`), which the fit check uses in place of the template's boxes, for a title broken over two lines in a widened box.
+The cover, section, agenda and closing also take `boxes` (`{ title: { x, y, w, h, pt }, subtitle: {...}, <idx>: { ..., after } }`, `after` being the space after each paragraph in pt): the builder moves, resizes or resizes the text of those placeholders, and the fit check uses the new boxes. For a two-line cover title in a widened box, or a smaller agenda.
 
 Pictures are named `!!<spec name>_<part>` (or `!!<spec name>` without parts); charts and tables `!!<name>`. Morph matches these names on adjacent slides. The step bar, frame line and takeaway are text boxes named `!!steps`, `!!steps_desc` and `!!takeaway`, so they morph as well. A spec drawn on two slides with different `params` keeps its picture names, so a frame the two share holds while the chart in it changes.
 
@@ -83,7 +83,7 @@ Pictures are named `!!<spec name>_<part>` (or `!!<spec name>` without parts); ch
   widths: [1.2, 1, 1], mark: [[0, 2]], font: 16, align: ["l", "c", "c"] }
 ```
 
-- `slot` names a `d.slot()` in the slide's drawing; or give `x, y, w, h` in slide pixels. Rows take the height their text needs, from the top of the box.
+- `slot` names a `d.slot()` in the slide's drawing; or give `x, y, w, h` in slide pixels. `h` is a minimum: rows share it and grow to fit their text, from the top of the box. A small `h` lets rows hug their text.
 - `mark`: `[row, column]` cells (body rows, 0-based) in bold accent colour on a light fill, for the best value in each row.
 - No table style: a bold header over a dark rule, light rules between rows, the first column bold. A `\n` in a cell breaks the line.
 

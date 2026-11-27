@@ -271,12 +271,28 @@ def ph_font_pt(ph, master):
     return int(sz) / 100
 
 
+def ph_spacing(ph, master):
+    """The first-level paragraph spacing a placeholder gives its text: space after (pt) and line
+    spacing (1.0 = single), from its list style, the master placeholder's, or the master text style."""
+    kind = "titleStyle" if ph.placeholder_format.type in TITLES else "bodyStyle"
+    def first(path):
+        v = ph_attr(ph, "./p:txBody/a:lstStyle/a:lvl1pPr/" + path)
+        if v is None:
+            got = master._element.xpath(f"./p:txStyles/p:{kind}/a:lvl1pPr/" + path)
+            v = got[0] if got else None
+        return v
+    after = first("a:spcAft/a:spcPts/@val")
+    line = first("a:lnSpc/a:spcPct/@val")
+    return (int(after) / 100 if after is not None else 0), (int(line) / 100000 if line is not None else 1.0)
+
+
 def box_px(ph, px, master):
-    """A placeholder's box in canvas pixels, its text inset and font size."""
+    """A placeholder's box in canvas pixels, its text inset, font size and paragraph spacing."""
     ins = ph_attr(ph, "./p:txBody/a:bodyPr/@lIns")
     inset = (int(ins) if ins is not None else 91440) / px
+    after, line = ph_spacing(ph, master)
     return {"x": round(ph.left / px), "y": round(ph.top / px), "w": round(ph.width / px), "h": round(ph.height / px),
-            "inset": round(inset, 1), "pt": ph_font_pt(ph, master)}
+            "inset": round(inset, 1), "pt": ph_font_pt(ph, master), "after": after, "line": line}
 
 
 def role_boxes(template, roles):
@@ -529,6 +545,9 @@ class Builder:
                 for p in ph.text_frame.paragraphs:
                     for r in p.runs:
                         r.font.size = Pt(b["pt"])
+            if b.get("after") is not None:  # space after each paragraph, in pt (the agenda's items)
+                for p in ph.text_frame.paragraphs:
+                    p.space_after = Pt(b["after"])
 
     def agenda(self, slide, items):
         """The section titles, numbered 01, 02, ..., in the layout's body placeholder, or in a text box."""
