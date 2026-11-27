@@ -7,12 +7,14 @@
 //           drawn under the box in both frames, so it never jumps over it
 //   state   the agent's state line is its own part on top of the box: the state crossfades while the
 //           box holds, so the answer waiting under the box never shows through
-//   enter   the model, the tools and the ops services appear when the story needs them
+//   state   AgentCore Gateway waits faded from the first frame (the stage is laid out at once) and
+//           lights up, with its tools, when the agent calls one (frame 3)
+//   enter   the model and the ops services appear when the story needs them
 //   leave   the prompt is used up by frame 4
 // Render the frames on their own with: node bin/draw.mjs skills/slides/examples/chat-turn.mjs
 export const options = { frames: 4, locales: ["en", "ko"] };
 
-export default function (d, { t, frame, box, C }) {
+export default function (d, { t, frame, box, C, FADED }) {
   const ROW = 470; // centre line of the request path
   const STATE = [t("waiting for a prompt", "프롬프트 대기"), t("reasoning", "추론 중"), t("calling a tool", "도구 호출"), t("writing the answer", "답변 작성")];
   const chip = (name, cx, cy, label, color, o = {}) => {
@@ -57,9 +59,10 @@ export default function (d, { t, frame, box, C }) {
     d.note(1400, ROW - 34, t("reason · pick a tool", "추론 · 도구 선택"), { align: "center" });
   }
 
-  if (frame >= 2) {
-    d.part("tools");
-    const gw = d.group(720, 680, 430, 160, { icon: "Arch_Amazon-Bedrock-AgentCore_32", title: "AgentCore Gateway" });
+  d.part("tools");
+  const live = frame >= 2;
+  const gw = d.group(720, 680, 430, 160, { icon: "Arch_Amazon-Bedrock-AgentCore_32", title: "AgentCore Gateway", opacity: live ? 100 : FADED });
+  if (live) {
     d.icon("Res_AWS-Lambda_Lambda-Function_48", 795, 730, { size: 48, title: "orders-api" });
     d.icon("Res_Amazon-API-Gateway_Endpoint_48", 905, 730, { size: 48, title: t("catalog", "카탈로그") });
     d.connect(agent, gw, { x: 935 });

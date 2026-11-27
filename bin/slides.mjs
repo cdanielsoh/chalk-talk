@@ -63,9 +63,10 @@ class Deck {
     this.slides.push({ kind: "agenda", ...o, title: o.title ?? this.t("Agenda", "목차"), transition: o.transition ?? "fade" });
   }
 
-  // A chapter divider. Fade by default, so the motion stops between chapters.
+  // A chapter divider. Fade by default, so the motion stops between chapters. o.sub: a divider inside
+  // a part (an option's chapter within "the results"), left off the agenda.
   section(title, o = {}) {
-    this.slides.push({ kind: "section", title, transition: o.transition ?? "fade", ...(o.boxes ? { boxes: o.boxes } : {}) });
+    this.slides.push({ kind: "section", title, transition: o.transition ?? "fade", ...(o.boxes ? { boxes: o.boxes } : {}), ...(o.sub ? { sub: true } : {}) });
   }
 
   // The last slide: thanks, Q&A or contact details. o: fill, boxes, as for the cover. The title is
@@ -261,7 +262,7 @@ async function build(input, flags) {
       }
     }
     counts.space = warnSpace(plan) + warnTables(plan, o.style ?? {});
-    const rules = rulesFor(input);
+    const rules = { ...rulesFor(input), ...(brief?.glossary ? { glossary: brief.glossary } : {}) };
     for (const d of drawn) {
       for (const msg of drawingLint(d.texts, rules, locale)) {
         console.log(`  story: slide ${d.at}${d.to > d.at ? `–${d.to}` : ""}: drawing: ${msg}`);
@@ -303,7 +304,19 @@ function warnSpace(plan) {
   const objs = (s) => [...(s.pictures ?? []), ...(s.charts ?? []), ...(s.tables ?? [])];
   plan.forEach((s, i) => {
     if (s.kind !== "content" || !s.area) return;
-    if (s.scene !== undefined && plan[i + 1]?.scene === s.scene) return; // judge a scene at its last frame
+    if (s.scene !== undefined && plan[i + 1]?.scene === s.scene) {
+      // An earlier frame of a build: it may hold less, but the stage should already be laid out.
+      const own = objs(s).filter((o) => o.w * o.h > 400);
+      if (own.length) {
+        const bottom = Math.min(s.area.y + s.area.h, Math.max(...own.map((o) => o.y + o.h)));
+        const blank = s.area.y + s.area.h - bottom;
+        if (blank > 0.35 * s.area.h) {
+          console.log(`  space: slide ${i + 1}: this frame leaves the lowest ${Math.round(blank)} px of the content area empty: lay the whole stage out from the scene's first frame, and fill it as the scene builds`);
+          n += 1;
+        }
+      }
+      return;
+    }
     const items = (s.scene !== undefined ? plan.filter((p) => p.scene === s.scene).flatMap(objs) : objs(s)).filter((o) => o.w * o.h > 400);
     if (!items.length) return;
     const a = s.area;

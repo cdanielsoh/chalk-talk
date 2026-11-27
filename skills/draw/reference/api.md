@@ -110,7 +110,7 @@ Service groups use `d.group` with the service's `_32` icon: `{ icon: "Arch_Amazo
 
 | Call | |
 | --- | --- |
-| `d.arrow(points, o)`, alias `d.flow` | Through absolute `[x, y]` points. `o`: `color`, `width`, `dashed`, `start` (`true` adds a head at the start), `end` (`null` for no head), `label` (bound to the arrow), `opacity`. |
+| `d.arrow(points, o)`, alias `d.flow` | Through absolute `[x, y]` points. `o`: `color`, `width`, `dashed`, `start` (`true` adds a head at the start), `end` (`null` for no head), `label` (a grey note above the arrow's longest horizontal segment, or to the right of a vertical one; never on the line), `opacity`. |
 | `d.secondary(points, o)`, alias `d.dashedArrow` | Grey, dashed and thinner |
 | `d.line(points, o)` | A grey connector without heads |
 | `d.connect(a, b, o)` | From box `a` to box `b`, 4 px clear of each. Straight when the boxes share a row or a column; otherwise an elbow. |

@@ -10,7 +10,8 @@ Answer these before writing the first slide. Put them in `export const brief`.
 - **The ask:** what they should decide, approve or understand at the end. Every slide either builds up to it or gets cut. Take it from the latest dated recommendation in the material.
 - **The argument:** the claims the ask rests on, in the order the deck makes them, each a sentence the audience could repeat ("The current bot cites records as policy", "A tier filter in the search tool fixes it", "A stale reference page breaks every filtered design", …). Usually 5–9. Every content slide names the claim it supports (`point`); the outline lists each claim's slides, so a claim argued by ten slides or by none shows at once.
 - **The arc:** `evaluation`, `explainer` or `proposal` (below).
-- **The options** (`options`): for an evaluation, the designs the deck weighs, by the names the dividers use. Each one gets its chapter; the lint checks.
+- **The options** (`options`): for an evaluation, the designs the deck weighs, by the names the dividers use. Each one gets its chapter; the lint checks. The `winner`'s chapter gets the most scene frames, at least four.
+- **The glossary** (`glossary`): before drafting, map every term the material uses that the slides will need to the word the presenter would say in the room: test-set and arm codes, English jargon a Korean engineer wouldn't use, internal names. The lint flags the material's word wherever it appears, drawings included.
 - **Length:** the slide budget, with scenes counted frame by frame, and the cover, agenda, dividers and closing counted too. Without one, a 30-minute slot is about 20–25 slides; the user's budget wins over that default. The user's story rules (a divider for every option, the cuts they made) win over the budget: a few slides over is better than an option nobody explains. Say so at the checkpoint.
 - **Language and register.** In Korean, pick one register (polite `-니다` or plain `-다`) for titles, takeaways and frame lines.
 - **Material:** where every number and claim comes from. Each one gets a `source`. Note each document's date: when two disagree, the newer measurement wins.
@@ -21,7 +22,7 @@ Pick the arc from the ask. Each arc lists its default slides; drop one only for 
 
 **Evaluation and decision** (which option should we use?):
 1. Cover, then the agenda.
-2. Today (three or four slides), named neutrally, before any failure: who uses it and what's in it (the situation), how knowledge comes in and changes, and how it's searched now. Then the problem, ideally one real question going wrong. Every problem a later chapter solves is planted here: if chapter 7 fixes stale pages, the opening already shows that nothing checks whether a decision reaches the reference page.
+2. Today (three or four slides), named neutrally, before any failure: who uses it and what's in it (the situation), how knowledge comes in and changes, and how it's searched now, showing the cause as well as the symptom (what today's search returns for one question: 44 files from three tiers, mixed). Then the problem, ideally one real question going wrong. Every problem a later chapter solves is planted here: if chapter 7 fixes stale pages, the opening already shows that nothing checks whether a decision reaches the reference page.
 3. The test bed: what was measured, on what data, and its limits.
 4. The options, side by side on one slide.
 5. How answers are scored, shown on one concrete example (one question, two answers, the marks each gets).
@@ -31,7 +32,9 @@ Pick the arc from the ask. Each arc lists its default slides; drop one only for 
 9. The fix: a scene of how it works, drawing the rule that decides the outcome as the material states it (the later effective date wins; a decision outranks an announcement; a restatement is a confirmation, not a new version), its one results slide in the recommended configuration, and how far its automated step can be trusted (the extraction, classifier or judge it relies on, measured). Scores near the ceiling (148/148, 1.00, 0.99) read better as number tiles than as bars of the same height.
 10. Trade-offs: one options × criteria table, the measured value in each cell and the best in each row marked. Every number in it is on a results slide before it.
 11. The architecture to build.
-12. The decision, in one slide: three to five short decisions as a list, each one a choice an earlier slide showed, in the same configuration. Then the next steps. At most three table slides in the deck: more reads like a document.
+12. The decision, in one slide: three to five short decisions as a list, each one a choice an earlier slide showed, in the same configuration, ending with the first next step. A separate plan or next-steps slide only when the brief asks for one. At most three table slides in the deck: more reads like a document.
+
+Operational findings (sync timing, scale, cost at volume) get one slide at most, or a line on the architecture, unless the ask is about them. The agenda lists at most five parts, each named by the question it answers; option dividers inside a part are `{ sub: true }`.
 13. Closing.
 
 **System explainer** (how does this work?): cover; the job it does; the parts on one stage; one request traced through them in a scene; what happens when something fails; what it costs and how it's operated; closing.
@@ -44,7 +47,7 @@ Pick the arc from the ask. Each arc lists its default slides; drop one only for 
 - **Section titles name the chapter's question or subject** ("무엇이 결과를 가르나", "기준 문서가 뒤처질 때", "RLM"), so the agenda reads as the argument.
 - **One running example, from a real run.** Trace the same concrete question or request through every option's scene, with the run's own values: the question as asked, the documents it found, the answer it gave. The audience compares mechanisms, not examples. When the material has no run to trace, say so at the outline checkpoint and mark the scene's source as illustrative. When each chapter has a real run of a different question, use the real runs: a real run beats one shared invented example. Keep one question across chapters only when it is real in most of them.
 - **Same input, two outputs.** A contrast slide where two designs answer the same question differently explains a failure faster than a chart.
-- **A fixed results frame.** Every results slide uses the same chart slot, legend and colours, so the eye goes straight to what changed.
+- **A fixed results frame.** Every results slide uses the same chart slot, legend and colours, so the eye goes straight to what changed. A series keeps one meaning across the deck (light = the cheap reader, dark = the strong one); vary the categories, not the series. A colour means one thing in every scene and chart (if orange is "a Tier 2 record" in the scenes, it isn't "the old test" in a chart).
 - **Every track the material reports.** When results exist for two readers (a cheap and a strong model) or two judges, chart both, with the recommended one marked, so the audience sees the choice was tested. One track only where the other wasn't run.
 - **Side panels that carry the reading.** A results slide's panel says why the winner won and what remains ("왜 좋아졌나", "남은 한계"), filling its box; a half-empty panel is room for the side tests that didn't earn a slide.
 - **Build up to the winner.** Present the weaker options first. The winner's chapter then answers the questions the earlier ones raised.
@@ -70,7 +73,9 @@ Before the checkpoint, read the outline as the audience will, once for each of t
 - **The decision follows from the evidence.** Every choice on the decision slide (option, model, region, routing) is the one its results slide supports, in the same configuration. If a later chapter changes a recommendation (a smaller model is enough), update every earlier slide that stated it.
 - **Credit the right system.** A number in a takeaway belongs to the system the slide is about, not a sibling variant measured in the same test.
 - **The newest measurement.** An estimate is replaced by the measurement that came after it; a planning figure is labelled as one.
-- **A measured headline.** A takeaway or a decision leads with a measured number, never a computed one; a computed figure can support it, labelled. When the recommended configuration was measured only as a difference from another arm, chart the measured arm under its own name, put the difference in the takeaway, and say so in the limit.
+- **A measured headline.** A takeaway or a decision leads with a measured number, never a computed one; a computed figure can support it, labelled.
+- **One configuration per piece of evidence.** Each decision cites one results slide and one series in exactly the configuration it recommends (variant, test, reader, judge, region, cost basis); each column of the options table is one configuration. Never headline a bar for a variant the deck doesn't recommend. When the recommended variant was measured only as a difference from another, either recommend the measured one, or show the recommended one as "≈ <the measured one>, 차이 없음" and say how it was measured.
+- **Say small differences in words.** A difference the test calls not significant is "차이 없음" or "같은 수준", not "−0.022".
 - **What the material rejected.** A recommendation the material's own principles or rejected alternatives argue against (a store it calls the wrong kind, an option it ruled out) either answers that on the slide or isn't the recommendation.
 
 The story lint checks what a program can: a metric in a takeaway that isn't in the slide's chart, repeated titles, missing points. The rest needs the fact-check subagent (SKILL.md, step 2).

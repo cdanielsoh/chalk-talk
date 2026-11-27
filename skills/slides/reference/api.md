@@ -27,6 +27,8 @@ Paths in the spec are relative to the spec file.
 | `argument` | The claims the ask rests on, in order. Each content slide's `point` names the claim (1-based) it supports. The outline lists each claim's slides; the lint warns on a slide without a point, a claim without slides, a claim shown only by charts, and a slide that goes back to an earlier claim. |
 | `arc` | `"evaluation"`, `"explainer"` or `"proposal"` ([narrative.md](narrative.md)). An evaluation without an options table gets a warning. |
 | `options` | The designs an evaluation weighs, by the names their dividers use (`["RLM", "Managed KB"]`). The lint warns when one has no divider naming it, or its chapter lacks a slide of how it works or a results slide. |
+| `winner` | The option the deck recommends; its chapter must have the most scene frames, and at least four. |
+| `glossary` | `{ "<the material's word>": "<the presenter's word>" }`. The lint flags the left side anywhere on the slides, drawings and tables included (Latin words whole-word, any case). |
 | `config` | The configuration the ask recommends, as the words the slides use for it (`["Haiku 5.5"]`). A results slide whose title, takeaway, source and chart labels mention none of them gets a warning: show the recommended configuration, or say which one it is. |
 | `length` | The slide budget; the story lint warns when the deck is longer. |
 
@@ -48,7 +50,7 @@ Paths in the spec are relative to the spec file.
 | --- | --- | --- |
 | `deck.cover(title, o)` | 1 | The title slide. `o.subtitle` goes in the layout's subtitle; `o.fill` (`{ idx: text }`) fills other placeholders, such as the presenter's name and role (`slides.mjs layouts` lists each layout's idx). `"\n"` breaks a line. |
 | `deck.agenda(o)` | 1 | The section titles, numbered `01`, `02`, …, in the layout's body placeholder (or a text box). `o.title` defaults to "Agenda" / "목차". |
-| `deck.section(title, o)` | 1 | A chapter divider. Fade by default (`o.transition`), so the motion stops between chapters. |
+| `deck.section(title, o)` | 1 | A chapter divider. Fade by default (`o.transition`), so the motion stops between chapters. `o.sub`: a divider inside a part (one option's chapter within the results), left off the agenda. |
 | `deck.scene(spec, o)` | one per frame | A Morph build of a draw spec with `options.frames`. `o.steps`: the breadcrumb items, one per frame; the frame's item is highlighted. `o.frames`: one line per frame saying what changes. Also `point`, `title`, `takeaway`, `limit`, `source`, `charts`, `tables`, `params`, `transition`. |
 | `deck.slide(o)` | 1 | A content, results or table slide. `o.draw`: a draw spec without frames, whose parts (or whole drawing) become pictures. `o.params`: passed to the drawing as `params` in its kit. `o.charts`: native charts; `o.tables`: native tables. Also `point`, `title`, `takeaway`, `limit`, `source`, `transition` (`"morph"` by default). |
 | `deck.closing(title, o)` | 1 | The last slide: thanks, Q&A or contact details. `o.fill` as for the cover. The title is optional: `deck.closing({ fill })` for a layout that carries its own art and has no title placeholder. |
@@ -100,7 +102,7 @@ Scenes and slide drawings are ordinary draw specs ([../../draw/reference/api.md]
 | `params` (in the kit) | What the slide passes with `params: {...}`; `draw.mjs <spec> --params '{"note": "…"}'` renders it on its own the same way. |
 | `d.text(..., { bold: true })`, `d.rect(..., { labelBold: true })` | Bold in the PNG and SVG. The `.excalidraw` file stays regular, as Excalidraw has no weights. |
 
-Keep drawings in the content area, between the step bar and the takeaway: y 270–850 on a scene slide, y 190–850 on a slide without steps. The build warns (`space`) when a drawing spans less than about half of it, or leaves its lowest third empty; a scene is judged by everything its frames draw.
+Keep drawings in the content area, between the step bar and the takeaway: y 270–850 on a scene slide, y 190–850 on a slide without steps. The build warns (`space`) when a drawing spans less than about half of it, or leaves its lowest third empty; a scene is judged by everything its frames draw, and each earlier frame warns when it leaves more than a third of the area empty (lay the stage out from the first frame).
 
 ## `style`
 
@@ -124,7 +126,7 @@ The story lint always checks structure, fit, identifiers and numbers:
 - **Fit:** titles, subtitles, filled placeholders and agenda items against the template's own boxes and font sizes (`build.py boxes`): too many lines, a short word alone on the last line, an agenda taller than its box, a title on a layout without a title placeholder. Takeaways, limits, frame lines, steps and sources against the builder's boxes (with `options.style`), and tables against the takeaway.
 - **Identifiers:** snake_case, camelCase, file names, function calls, item ids (`Q096`) and option codes (`A1`) in titles, takeaways, limits, frame lines and steps.
 - **Numbers:** a metric (`0.87`, `1.00`) in a results slide's title, takeaway or limit that isn't one of its chart's values, nor the difference of two; a metric in a table that no chart in the deck shows (unless the cell says it's derived: 유도값, 추정, derived); a chart whose values all sit at the ceiling, within 8% of each other (show tiles instead).
-- **Evidence:** a claim with more than one results slide; more than three table slides.
+- **Evidence:** a claim with more than one results slide; more than three table slides; an agenda of more than five parts; the winner's chapter with fewer than four scene frames, or fewer than another chapter.
 - **Drawings and tables:** the writing rules below run on the text inside drawings and table cells too (all but the title, register, parenthesis and identifier rules). The layout lint flags, on a drawing's last frame, an empty box, a big box whose lower 40% is blank, and three or more blank cards. The build flags a table cell that wraps with one short word alone, and a column chart's category label wider than its column (viewers slant it).
 
 The rest are the user's: a style file turns them on in a `lint` block, one rule per line (`-rule` turns one off):
