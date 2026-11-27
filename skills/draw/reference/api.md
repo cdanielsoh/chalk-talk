@@ -14,6 +14,8 @@ export default function (d, { C, t, box, FADED, FONTS, GROUP_ICON, locale, param
 }
 ```
 
+Wrapped text (`d.wrap`, `d.para`) breaks at spaces and keeps a short number with the word before it ("Tier 1", "Haiku 5.5"); a no-break space (`\u00a0`) keeps any other pair together.
+
 Coordinates are scene pixels, with y increasing downwards. In the `deck` preset they are slide pixels on 1920×1080, where 1 px is 0.5 pt: text at the default 22 px is 11 pt, and the lint warns under 20 px (10 pt). `params` is what a deck slide passes with `params: {...}` (empty otherwise), so one spec can draw several variants of a slide.
 
 ## Options

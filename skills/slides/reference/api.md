@@ -31,6 +31,7 @@ Paths in the spec are relative to the spec file.
 | `glossary` | `{ "<the material's word>": "<the presenter's word>" }`. The lint flags the left side anywhere on the slides, drawings and tables included (Latin words whole-word, any case). |
 | `config` | The configuration the ask recommends, as the words the slides use for it (`["Haiku 5.5"]`). A results slide whose title, takeaway, source and chart labels mention none of them gets a warning: show the recommended configuration, or say which one it is. |
 | `length` | The slide budget; the story lint warns when the deck is longer. |
+| `over` | Why the deck runs over `length`, when the user's own rules force it (a divider per option). Up to 15% over becomes a note instead of a warning. |
 
 ## `options`
 
@@ -54,6 +55,8 @@ Paths in the spec are relative to the spec file.
 | `deck.scene(spec, o)` | one per frame | A Morph build of a draw spec with `options.frames`. `o.steps`: the breadcrumb items, one per frame; the frame's item is highlighted. `o.frames`: one line per frame saying what changes. Also `point`, `title`, `takeaway`, `limit`, `source`, `charts`, `tables`, `params`, `transition`. |
 | `deck.slide(o)` | 1 | A content, results or table slide. `o.draw`: a draw spec without frames, whose parts (or whole drawing) become pictures. `o.params`: passed to the drawing as `params` in its kit. `o.charts`: native charts; `o.tables`: native tables. Also `point`, `title`, `takeaway`, `limit`, `source`, `transition` (`"morph"` by default). |
 | `deck.closing(title, o)` | 1 | The last slide: thanks, Q&A or contact details. `o.fill` as for the cover. The title is optional: `deck.closing({ fill })` for a layout that carries its own art and has no title placeholder. |
+
+A box holds `floor(h / (2.2 × pt))` lines (two 60 pt lines need `h` ≥ 264), and about `0.95 × (w − insets) / (2.1 × pt)` Hangul characters per line; `slides.mjs layouts` prints both for every placeholder.
 
 The cover, section, agenda and closing also take `boxes` (`{ title: { x, y, w, h, pt }, subtitle: {...}, <idx>: { ..., after } }`, `after` being the space after each paragraph in pt): the builder moves, resizes or resizes the text of those placeholders, and the fit check uses the new boxes. For a two-line cover title in a widened box, or a smaller agenda.
 
@@ -87,6 +90,8 @@ Pictures are named `!!<spec name>_<part>` (or `!!<spec name>` without parts); ch
 
 - `slot` names a `d.slot()` in the slide's drawing; or give `x, y, w, h` in slide pixels. `h` is a minimum: rows share it and grow to fit their text, from the top of the box. A small `h` lets rows hug their text.
 - `mark`: `[row, column]` cells (body rows, 0-based) in bold accent colour on a light fill, for the best value in each row.
+- `fit: true`: the largest font, from `font` (16) down to 12 pt, at which the rows fit `h`. Use it for tables of sentences.
+- Without `align`, the first column and cells over 14 characters are left-aligned, short values centred.
 - No table style: a bold header over a dark rule, light rules between rows, the first column bold. A `\n` in a cell breaks the line.
 
 ## Draw specs for slides
@@ -99,7 +104,7 @@ Scenes and slide drawings are ordinary draw specs ([../../draw/reference/api.md]
 | `d.part(name)` | Everything drawn next belongs to the Morph object `name`. A part drawn the same way in two frames renders to an identical image wherever it sits. |
 | `d.part(name, { hidden: true })` | The part is covered on purpose in this frame (it waits under what it comes out of); the layout lint leaves it out. |
 | `d.slot(name, x, y, w, h)` | A region that isn't drawn, where a native chart or table goes. |
-| `params` (in the kit) | What the slide passes with `params: {...}`; `draw.mjs <spec> --params '{"note": "…"}'` renders it on its own the same way. |
+| `params` (in the kit) | What the slide passes with `params: {...}`; `draw.mjs <spec> --params '{"note": "…"}'` renders it on its own the same way. Its strings are slide words: the outline prints them and the writing rules check them (ids like `"slip"` and colour codes are left out). |
 | `d.text(..., { bold: true })`, `d.rect(..., { labelBold: true })` | Bold in the PNG and SVG. The `.excalidraw` file stays regular, as Excalidraw has no weights. |
 
 Keep drawings in the content area, between the step bar and the takeaway: y 270–850 on a scene slide, y 190–850 on a slide without steps. The build warns (`space`) when a drawing spans less than about half of it, or leaves its lowest third empty; a scene is judged by everything its frames draw, and each earlier frame warns when it leaves more than a third of the area empty (lay the stage out from the first frame).

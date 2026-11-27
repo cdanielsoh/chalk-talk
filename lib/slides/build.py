@@ -699,7 +699,10 @@ def list_layouts(template):
                 if t in ("date", "footer"):
                     continue
                 b = box_px(ph, px, master)
-                print(f"      {ph.placeholder_format.idx:>3} {t:<13} x {b['x']}, y {b['y']}, {b['w']}x{b['h']}, {b['pt']:g} pt")
+                # Hangul characters per line at the placeholder's size (1 pt = 2 px; 95% of the inner width).
+                per_line = int((b["w"] - 2 * b["inset"]) * 0.95 / (b["pt"] * 2 * 1.05))
+                lines = max(1, int(b["h"] / (b["pt"] * 2 * 1.1)))
+                print(f"      {ph.placeholder_format.idx:>3} {t:<13} x {b['x']}, y {b['y']}, {b['w']}x{b['h']}, {b['pt']:g} pt, about {per_line} Hangul per line, {lines} line{'s' if lines > 1 else ''}")
 
 
 def preview(template, out):

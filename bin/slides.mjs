@@ -28,7 +28,7 @@ import { HOME, PLUGIN_ROOT, PYTHON, SETUP, fail } from "../lib/home.mjs";
 import { openExcalidraw } from "../lib/harness.mjs";
 import { loadSpec, renderSpec, settings, shown } from "../lib/render.mjs";
 import { checkMotion, printTransitions, renderMotion, transitions } from "../lib/slides/motion.mjs";
-import { STYLE, agendaItems, chartLines, drawingLint, outline, parseRules, storyLint, tableCellWarnings, tableHeight, width } from "../lib/slides/story.mjs";
+import { STYLE, agendaItems, chartLines, drawingLint, fitFont, outline, parseRules, storyLint, tableCellWarnings, tableHeight, width } from "../lib/slides/story.mjs";
 
 const BUILD = path.join(PLUGIN_ROOT, "lib", "slides", "build.py");
 
@@ -110,7 +110,9 @@ function placed(list, slots, where, what) {
     if (what === "chart" && (!c.categories?.length || !c.series?.length)) throw new Error(`${where}: chart "${c.name ?? c.slot}" needs categories and series`);
     if (what === "table" && !c.rows?.length) throw new Error(`${where}: table "${c.name ?? c.slot}" needs rows`);
     const { slot, ...rest } = c;
-    return { ...rest, name: `!!${c.name ?? slot}`, label: c.name ?? slot, x: at.x, y: at.y, w: at.w, h: at.h };
+    const out = { ...rest, name: `!!${c.name ?? slot}`, label: c.name ?? slot, x: at.x, y: at.y, w: at.w, h: at.h };
+    if (what === "table" && c.fit) out.font = fitFont(out); // the largest font that keeps it in h
+    return out;
   });
 }
 const charts = (list, slots, where) => placed(list, slots, where, "chart");
@@ -169,8 +171,10 @@ const rulesFor = (input) => parseRules(styleFiles(path.dirname(path.resolve(inpu
 function warnStory(input, { o, brief, locale, deck }) {
   const dir = path.dirname(path.resolve(input));
   const rules = rulesFor(input);
-  const list = storyLint(deck.slides, { brief, locale, boxes: templateBoxes(o, dir), rules, style: o.style ?? {} });
+  const notes = [];
+  const list = storyLint(deck.slides, { brief, locale, boxes: templateBoxes(o, dir), rules, style: o.style ?? {}, notes });
   for (const w of list) console.log(`  story: ${w}`);
+  for (const n of notes) console.log(`  note: ${n}`);
   return list.length;
 }
 
@@ -378,6 +382,16 @@ function warnTables(plan, style) {
       }
     }
     for (const t of s.tables ?? []) {
+      // A table grows to fit its rows: it can run over a drawing placed under it.
+      const grown = { x: t.x, y: t.y, w: t.w, h: tableHeight(t) };
+      for (const p of s.pictures ?? []) {
+        if (p.y < t.y + 10 || p.y >= t.y + t.h) continue; // only drawings that start inside its box, below its top
+        const inter = Math.max(0, Math.min(p.x + p.w, grown.x + grown.w) - Math.max(p.x, grown.x)) * Math.max(0, Math.min(p.y + p.h, grown.y + grown.h) - Math.max(p.y, grown.y));
+        if (inter > 400) {
+          console.log(`  space: slide ${i + 1}: table "${t.label}" grows to y ${Math.round(grown.y + grown.h)}, over the drawing "${p.label}" at y ${Math.round(p.y)}: fit: true, fewer rows, or move the drawing`);
+          n += 1;
+        }
+      }
       if (t.slot) for (const msg of tableCellWarnings(t)) {
         console.log(`  space: slide ${i + 1}: ${msg}`);
         n += 1;
