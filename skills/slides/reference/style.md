@@ -23,6 +23,6 @@ Write new rules into the user's file, never here, and only after the user agrees
 - **Titles:** the slide's point, or a plain name for its subject. No slogans or puns.
 - **Takeaway:** one line and one claim. Prefer the claim the evidence supports to a summary of what the slide shows.
 - **Limit lines:** rare; start them with "Limit:" (`한계:`).
-- **Terms:** the established technical term (metadata, filter, index) over a metaphor. AWS service, product and feature names stay in English in every language. No code identifiers or option codes in titles, takeaways or frame lines.
+- **Terms:** the established technical term (metadata, filter, index) over a metaphor. AWS service, product and feature names stay in English in every language; Region and place names are said in the deck's language (도쿄 리전, 서울 리전). No code identifiers or option codes in titles, takeaways or frame lines, and no stand-in labels (조각 1, 값 A) in drawings.
 - **Korean:** one register across titles, takeaways and frame lines. The story lint warns on a mix.
 - **Numbers:** two significant digits unless the difference needs more, units on every number, and a source line for every slide that shows one.

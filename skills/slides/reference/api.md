@@ -31,7 +31,7 @@ Paths in the spec are relative to the spec file.
 | `glossary` | `{ "<the material's word>": "<the presenter's word>" }`. The lint flags the left side anywhere on the slides, drawings and tables included (Latin words whole-word, any case). |
 | `config` | The configuration the ask recommends, as the words the slides use for it (`["Haiku 5.5"]`). A results slide whose title, takeaway, source and chart labels mention none of them gets a warning: show the recommended configuration, or say which one it is. |
 | `length` | The slide budget; the story lint warns when the deck is longer. |
-| `over` | Why the deck runs over `length`, when the user's own rules force it (a divider per option). Up to 15% over becomes a note instead of a warning. |
+| `over` | Why the deck runs over `length`, when the user's own rules force it (a divider per option). Up to 10% over becomes a note instead of a warning. |
 
 ## `options`
 
@@ -163,6 +163,7 @@ no-translationese
 | `no-translationese` | Two or more of ~에 대해, ~를 통해, ~에 의해 … in a line, or one in a title |
 | `prefer <term> over <a>\|<b>` | A paraphrase where the style wants the term (`prefer 메타데이터 over 꼬리표\|태그`); one line per term |
 | `identifiers` | On by default; `-identifiers` turns it off. Sources may carry item ids and option codes, but not file names, paths or § marks |
+| `placeholders` | On by default: stand-in labels ("조각 1", "값 A", "문서 2/3", "chunk 1", "TBD") in slide text, drawings, tables and params |
 
 Sources aren't checked: they are references, not prose.
 
