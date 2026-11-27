@@ -295,14 +295,14 @@ def box_px(ph, px, master):
             "inset": round(inset, 1), "pt": ph_font_pt(ph, master), "after": after, "line": line}
 
 
-def role_boxes(template, roles):
+def role_boxes(template, roles, master_index=0):
     """Per slide role: its layout's title, subtitle and text placeholders in canvas pixels, for the
     story lint to check text widths before anything is built."""
     prs = Presentation(template) if template else Presentation()
     if not template:
         widen(prs)
     px = prs.slide_width / 1920
-    master = prs.slide_masters[0]
+    master = prs.slide_masters[master_index]
     layouts = {l.name: l for l in master.slide_layouts}
     names = {**LAYOUTS, **(roles or {})}
     out = {}
@@ -341,7 +341,9 @@ class Builder:
             self.prs.part.drop_rel(sld.rId)
             ids.remove(sld)
         self.px = self.prs.slide_width / 1920
-        self.layouts = {l.name: l for l in self.prs.slide_masters[0].slide_layouts}
+        # A template can have several masters with the same layout names: options.master picks one.
+        self.master = self.prs.slide_masters[plan.get("master") or 0]
+        self.layouts = {l.name: l for l in self.master.slide_layouts}
         self.roles = {**LAYOUTS, **(plan.get("layouts") or {})}
         if plan.get("eaFont"):
             set_east_asian_font(self.prs, plan["eaFont"])
@@ -639,7 +641,7 @@ class Builder:
         etree.SubElement(fld, f"{{{A}}}rPr", lang="en-US")
         etree.SubElement(fld, f"{{{A}}}t").text = str(n)
         slide.shapes._spTree.append(sp)
-        return box_px(src, self.px, self.prs.slide_masters[0])
+        return box_px(src, self.px, self.master)
 
     def add(self, s):
         layout = self.layout(s["kind"])
@@ -689,11 +691,9 @@ def list_layouts(template):
     prs = Presentation(template)
     px = prs.slide_width / 1920
     for mi, master in enumerate(prs.slide_masters):
-        print(f"master {mi}" + (" (used for new slides)" if mi == 0 else ""))
+        print(f"master {mi}" + (" (the default; options.master picks another)" if mi == 0 else f" (options.master: {mi})"))
         for layout in master.slide_layouts:
             print(f"  {layout.name}")
-            if mi:
-                continue
             for ph in sorted(layout.placeholders, key=lambda p: (p.top or 0, p.left or 0)):
                 t = str(ph.placeholder_format.type).split(" ")[0].lower()
                 if t in ("date", "footer"):
@@ -863,8 +863,8 @@ def main(argv):
     if len(argv) == 3 and argv[1] == "layouts":
         list_layouts(argv[2])
         return
-    if len(argv) == 4 and argv[1] == "boxes":
-        print(json.dumps(role_boxes(None if argv[2] == "-" else argv[2], json.loads(argv[3]))))
+    if len(argv) in (4, 5) and argv[1] == "boxes":
+        print(json.dumps(role_boxes(None if argv[2] == "-" else argv[2], json.loads(argv[3]), int(argv[4]) if len(argv) == 5 else 0)))
         return
     if len(argv) == 4 and argv[1] == "preview":
         preview(argv[2], argv[3])

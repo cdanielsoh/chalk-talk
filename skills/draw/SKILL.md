@@ -52,7 +52,8 @@ These follow the AWS Architecture Icons PowerPoint toolkit, drawn by hand.
   - Put short grey notes above horizontal arrows and to the right of vertical ones.
   - Use a two-headed arrow (`start: true`) only for real read/write pairs.
 - **Legend:** add one row of `d.legend` when the diagram uses both kinds of arrow.
-- **Builds and focus:** fade what belongs to another step (`opacity: FADED`). Put the yellow `d.marker` behind what is new or what the reader builds.
+- **Builds and focus:** fade what belongs to another step (`opacity: FADED`). Put the yellow `d.marker` behind what is new or what the reader builds; it sits under everything in its own part, so the part keeps its stacking place.
+- **Products without an AWS icon** (Slack, GitHub, Notion, a laptop): use the closest generic resource icon (`Res_Users_48_Light`, `Res_Git-Repository_48_Light`, `Res_Client_48_Light`, `Res_Mobile-client_48_Light`) with the product's name as its title, or a labelled box. Never draw a product's logo.
 - **Shared icons.** Several services share one icon (AgentCore Runtime, Gateway, Memory and Identity all use `Arch_Amazon-Bedrock-AgentCore`). Title each with its own name, and draw what sets it apart: the tools behind Gateway, the records in Memory. Bedrock Knowledge Bases and models use the Bedrock icon. On an architecture slide, name the deployed pieces (the Lambda function, the tool, the table), not only the services.
 - **Show only what the page or slide needs.** Never mention a talk or a deck inside the diagram.
 - **Korean:** write every descriptive label as `t("English", "한국어")` and set `options.locales = ["en", "ko"]`.

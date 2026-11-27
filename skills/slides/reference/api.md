@@ -42,6 +42,7 @@ Paths in the spec are relative to the spec file.
 | `eaFont` | none | The theme's East Asian font. Set it for Korean (`"Apple SD Gothic Neo"`, `"Malgun Gothic"`): many templates leave it empty. |
 | `locale` | `"en"` | The language `t(en, ko)` returns. `--locale` overrides it. |
 | `out` | `<spec name>.pptx` | The deck. `{locale}` in it becomes the locale (`out/deck.{locale}.pptx`), so each language builds to its own file. Renders and the plan go to `<out>.build/` next to it. |
+| `master` | `0` | Which slide master's layouts to use, when a template has several with the same names (`slides.mjs layouts` lists each). |
 | `slideNumbers` | `false` | `true` adds the layout's slide-number placeholder to every slide but the cover; the source line then ends before the number. |
 | `style` | see below | Overrides for positions, sizes and colours. |
 
@@ -55,6 +56,8 @@ Paths in the spec are relative to the spec file.
 | `deck.scene(spec, o)` | one per frame | A Morph build of a draw spec with `options.frames`. `o.steps`: the breadcrumb items, one per frame; the frame's item is highlighted. `o.frames`: one line per frame saying what changes. Also `point`, `title`, `takeaway`, `limit`, `source`, `charts`, `tables`, `params`, `transition`. |
 | `deck.slide(o)` | 1 | A content, results or table slide. `o.draw`: a draw spec without frames, whose parts (or whole drawing) become pictures. `o.params`: passed to the drawing as `params` in its kit. `o.charts`: native charts; `o.tables`: native tables. Also `point`, `title`, `takeaway`, `limit`, `source`, `transition` (`"morph"` by default). |
 | `deck.closing(title, o)` | 1 | The last slide: thanks, Q&A or contact details. `o.fill` as for the cover. The title is optional: `deck.closing({ fill })` for a layout that carries its own art and has no title placeholder. |
+
+For a long Korean cover title, break it with `\n` where it reads and widen the box: `boxes: { title: { w: 1560, h: 260, pt: 48 } }`.
 
 A box holds `floor(h / (2.2 × pt))` lines (two 60 pt lines need `h` ≥ 264), and about `0.95 × (w − insets) / (2.1 × pt)` Hangul characters per line; `slides.mjs layouts` prints both for every placeholder.
 
@@ -182,4 +185,4 @@ Every build prints the story warnings, the `space` warnings, then one line per M
 - when a piece enters or leaves under a piece that crossfades, so it shows through halfway;
 - when most pieces change in place and little moves (the frame reads like a slide swap).
 
-A Morph that would carry nothing over (no picture, chart or table on both slides) becomes a fade, listed on one line; set `transition: "morph"` on the slide to keep Morph. The last line counts the warnings: `warnings: 0 story, 0 layout, 0 space, 0 Morph (clean)`.
+A gather or shuffle (several pieces crossing at once) prints as a note and doesn't count as a warning. A Morph that would carry nothing over (no picture, chart or table on both slides) becomes a fade, listed on one line; set `transition: "morph"` on the slide to keep Morph. The last line counts the warnings: `warnings: 0 story, 0 layout, 0 space, 0 Morph (clean)`.

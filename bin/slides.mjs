@@ -159,7 +159,7 @@ function templateBoxes(o, dir) {
   if (!fs.existsSync(PYTHON)) return null;
   const template = o.template ? path.resolve(dir, o.template) : "-";
   try {
-    return JSON.parse(python(["boxes", template, JSON.stringify(o.layouts ?? {})], true));
+    return JSON.parse(python(["boxes", template, JSON.stringify(o.layouts ?? {}), String(o.master ?? 0)], true));
   } catch (e) {
     console.log(`  note: couldn't read the template's boxes (${String(e.message).split("\n")[0]}); titles aren't checked for fit`);
     return null;
@@ -227,7 +227,10 @@ async function build(input, flags) {
           throw new Error(`${s.spec}: draws ${frames.length} frame(s), but the deck gives ${s.frames.length} frame line(s)`);
         }
         const sceneId = plan.length;
-        drawn.push({ at: plan.length + 1, to: plan.length + frames.length, title: s.title, spec: s.spec, texts: frames.flatMap((f) => f.texts ?? []) });
+        // The last frame's words in full (repeats included), then words only earlier frames show.
+        const last = frames[frames.length - 1].texts ?? [];
+        const earlier = frames.slice(0, -1).flatMap((f) => f.texts ?? []).filter((x, k, a) => !last.includes(x) && a.indexOf(x) === k);
+        drawn.push({ at: plan.length + 1, to: plan.length + frames.length, title: s.title, spec: s.spec, texts: [...last, ...earlier] });
         for (const [i, f] of frames.entries()) {
           if (!f.manifest) throw new Error(`${s.spec}: frame ${i + 1} has no parts; name them with d.part()`);
           plan.push({
@@ -288,7 +291,7 @@ async function build(input, flags) {
 
   fs.mkdirSync(work, { recursive: true });
   const planFile = path.join(work, "deck.json");
-  const doc = { out, template: at(o.template), eaFont: o.eaFont ?? null, layouts: o.layouts ?? {}, style: o.style ?? {}, slideNumbers: o.slideNumbers ?? false, slides: plan };
+  const doc = { out, template: at(o.template), master: o.master ?? 0, eaFont: o.eaFont ?? null, layouts: o.layouts ?? {}, style: o.style ?? {}, slideNumbers: o.slideNumbers ?? false, slides: plan };
   fs.writeFileSync(planFile, `${JSON.stringify(doc, null, 1)}\n`);
   python([planFile]);
   console.log(`  plan: ${shown(planFile)}`);
@@ -358,7 +361,7 @@ function writeText(file, plan, drawn) {
     }
     for (const c of chartLines(s)) lines.push(`- ${c}`);
     for (const t of s.tables ?? []) for (const r of [t.header, ...(t.rows ?? [])].filter(Boolean)) lines.push(`- table: | ${r.map((c) => String(c ?? "").replace(/\n/g, " / ")).join(" | ")} |`);
-    const texts = [...new Set((d ?? scene)?.texts ?? [])].map((t) => t.replace(/\n/g, " ")).filter(Boolean);
+    const texts = ((d ?? scene)?.texts ?? []).map((t) => t.replace(/\n/g, " ")).filter(Boolean);
     if (texts.length) lines.push(`- drawing (${(d ?? scene).spec}): ${texts.join(" / ")}`);
     lines.push("");
   });
