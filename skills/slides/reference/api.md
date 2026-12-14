@@ -3,7 +3,7 @@
 A deck spec is an ES module. `slides.mjs` imports it, calls the default export with a `deck` to fill, renders the drawings it names, and writes the `.pptx` with python-pptx. Specs, and the draw specs they name, may import their own helpers by relative path.
 
 ```js
-export const brief = { title: "…", audience: "…", ask: "…", argument: ["claim 1", "claim 2"], arc: "evaluation", options: ["RLM", "Managed KB"], config: ["Haiku 5.5"], length: 20 };
+export const brief = { title: "…", audience: "…", ask: "…", argument: ["claim 1", "claim 2"], arc: "evaluation", options: ["Keyword search", "Hybrid search"], config: ["Haiku 5.5"], length: 20 };
 export const options = { template: "corp.pptx", layouts: { content: "Title Only", section: "Section Header Option 2", cover: "Title Slide 1B" }, eaFont: "Apple SD Gothic Neo", locale: "ko", out: "out/deck.pptx" };
 
 export default function (deck, { t, locale }) {
@@ -26,7 +26,7 @@ Paths in the spec are relative to the spec file.
 | `title`, `audience`, `ask` | Printed at the top of the outline. `ask` is what the deck asks the audience to decide or do. |
 | `argument` | The claims the ask rests on, in order. Each content slide's `point` names the claim (1-based) it supports. The outline lists each claim's slides; the lint warns on a slide without a point, a claim without slides, a claim shown only by charts, and a slide that goes back to an earlier claim. |
 | `arc` | `"evaluation"`, `"explainer"` or `"proposal"` ([narrative.md](narrative.md)). An evaluation without an options table gets a warning. |
-| `options` | The designs an evaluation weighs, by the names their dividers use (`["RLM", "Managed KB"]`). The lint warns when one has no divider naming it, or its chapter lacks a slide of how it works or a results slide. |
+| `options` | The designs an evaluation weighs, by the names their dividers use (`["Keyword search", "Hybrid search"]`). The lint warns when one has no divider naming it, or its chapter lacks a slide of how it works or a results slide. |
 | `winner` | The option the deck recommends; its chapter must have the most scene frames, and at least four. |
 | `glossary` | `{ "<the material's word>": "<the presenter's word>" }`. The lint flags the left side anywhere on the slides, drawings and tables included (Latin words whole-word, any case). |
 | `config` | The configuration the ask recommends, as the words the slides use for it (`["Haiku 5.5"]`). A results slide whose title, takeaway, source and chart labels mention none of them gets a warning: show the recommended configuration, or say which one it is. |
@@ -53,7 +53,7 @@ Paths in the spec are relative to the spec file.
 | `deck.cover(title, o)` | 1 | The title slide. `o.subtitle` goes in the layout's subtitle; `o.fill` (`{ idx: text }`) fills other placeholders, such as the presenter's name and role (`slides.mjs layouts` lists each layout's idx). `"\n"` breaks a line. |
 | `deck.agenda(o)` | 1 | The section titles, numbered `01`, `02`, …, in the layout's body placeholder (or a text box). `o.title` defaults to "Agenda" / "목차". |
 | `deck.section(title, o)` | 1 | A chapter divider. Fade by default (`o.transition`), so the motion stops between chapters. `o.sub`: a divider inside a part (one option's chapter within the results), left off the agenda. |
-| `deck.scene(spec, o)` | one per frame | A Morph build of a draw spec with `options.frames`. `o.steps`: the breadcrumb items, one per frame; the frame's item is highlighted. `o.frames`: one line per frame saying what changes. Also `point`, `title`, `takeaway`, `limit`, `source`, `charts`, `tables`, `params`, `transition`. |
+| `deck.scene(spec, o)` | one per frame | A Morph build of a draw spec with `options.frames`. `o.steps`: the breadcrumb items, one per frame; the frame's item is highlighted. `o.frames`: one line per frame saying what changes. `o.range`: `[first, last]`, the frames to show, counted from 1, so one spec can run as two scenes with their own titles and steps (an overview, then a deep dive that zooms into it); the pieces keep their names and morph across the boundary, and the spec is drawn once. Also `point`, `title`, `takeaway`, `limit`, `source`, `charts`, `tables`, `params`, `transition`. |
 | `deck.slide(o)` | 1 | A content, results or table slide. `o.draw`: a draw spec without frames, whose parts (or whole drawing) become pictures. `o.params`: passed to the drawing as `params` in its kit. `o.charts`: native charts; `o.tables`: native tables. Also `point`, `title`, `takeaway`, `limit`, `source`, `transition` (`"morph"` by default). |
 | `deck.closing(title, o)` | 1 | The last slide: thanks, Q&A or contact details. `o.fill` as for the cover. The title is optional: `deck.closing({ fill })` for a layout that carries its own art and has no title placeholder. |
 
@@ -68,8 +68,8 @@ Pictures are named `!!<spec name>_<part>` (or `!!<spec name>` without parts); ch
 ## Charts
 
 ```js
-{ name: "tier_basis", slot: "chart", type: "column", categories: ["B0\ngrep", "A1\nManaged KB"],
-  series: [{ name: "Haiku", values: [0.77, 0.91], color: "74C0FC" }, { name: "Sonnet", values: [0.72, null], color: "1971C2" }],
+{ name: "found", slot: "chart", type: "column", categories: ["Keyword\nsearch", "Hybrid\nsearch"],
+  series: [{ name: "Haiku", values: [0.62, 0.81], color: "74C0FC" }, { name: "Sonnet", values: [0.66, null], color: "1971C2" }],
   format: "0.00", max: 1, min: 0, font: 12, labels: true }
 ```
 
@@ -87,7 +87,7 @@ Pictures are named `!!<spec name>_<part>` (or `!!<spec name>` without parts); ch
 ## Tables
 
 ```js
-{ name: "options", slot: "table", header: ["", "grep bot", "Managed KB"], rows: [["Quality", "0.72", "0.94"], ["Seconds per answer", "12", "14"]],
+{ name: "options", slot: "table", header: ["", "Keyword search", "Hybrid search"], rows: [["Answered right", "0.62", "0.81"], ["Seconds per answer", "3", "5"]],
   widths: [1.2, 1, 1], mark: [[0, 2]], font: 16, align: ["l", "c", "c"] }
 ```
 
@@ -132,7 +132,7 @@ Positions are slide pixels on the 1920×1080 canvas, scaled to the template's wi
 The story lint always checks structure, fit, identifiers and numbers:
 
 - **Fit:** titles, subtitles, filled placeholders and agenda items against the template's own boxes and font sizes (`build.py boxes`): too many lines, a short word alone on the last line, an agenda taller than its box, a title on a layout without a title placeholder. Takeaways, limits, frame lines, steps and sources against the builder's boxes (with `options.style`), and tables against the takeaway.
-- **Identifiers:** snake_case, camelCase, file names, function calls, item ids (`Q096`) and option codes (`A1`) in titles, takeaways, limits, frame lines and steps.
+- **Identifiers:** snake_case, camelCase, file names, function calls, item ids (`Q042`) and option codes (`H2`) in titles, takeaways, limits, frame lines and steps.
 - **Numbers:** a metric (`0.87`, `1.00`) in a results slide's title, takeaway or limit that isn't one of its chart's values, nor the difference of two; a metric in a table that no chart in the deck shows (unless the cell says it's derived: 유도값, 추정, derived); a chart whose values all sit at the ceiling, within 8% of each other (show tiles instead).
 - **Evidence:** a claim with more than one results slide; more than three table slides; an agenda of more than five parts; the winner's chapter with fewer than four scene frames, or fewer than another chapter.
 - **Drawings and tables:** the writing rules below run on the text inside drawings and table cells too (all but the title, register, parenthesis and identifier rules). The layout lint flags, on a drawing's last frame, an empty box, a big box whose lower 40% is blank, and three or more blank cards. The build flags a table cell that wraps with one short word alone, and a column chart's category label wider than its column (viewers slant it).

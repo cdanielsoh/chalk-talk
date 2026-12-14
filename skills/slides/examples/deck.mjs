@@ -1,5 +1,6 @@
 // Example deck spec: how a chat turn runs on AgentCore. A cover, a section divider, a 4-frame Morph
-// scene, a results slide with a native chart, an options table and a closing slide. No template, so
+// scene and a 3-frame scene that zooms into the same turn (one spec, two ranges), a results slide
+// with a native chart, an options table and a closing slide. No template, so
 // python-pptx's blank deck is used.
 //   node bin/slides.mjs outline skills/slides/examples/deck.mjs     the story, before drawing
 //   node bin/slides.mjs skills/slides/examples/deck.mjs --motion    -> examples/out/agentcore-turn.en.pptx
@@ -16,7 +17,7 @@ export const brief = {
   ],
   arc: "evaluation",
   config: ["AgentCore Runtime"],
-  length: 9,
+  length: 12,
 };
 
 export const options = { out: "out/agentcore-turn.{locale}.pptx", eaFont: "Apple SD Gothic Neo" };
@@ -38,6 +39,22 @@ export default function (deck, { t }) {
     ],
     takeaway: t("The runtime holds the loop, and tools and memory are services it calls", "런타임은 루프만 맡고, 도구와 메모리는 호출하는 서비스입니다"),
     source: t("Illustrative example architecture", "예시 아키텍처"),
+    range: [1, 4],
+  });
+  // The same spec's frames 5–7, as a second scene: it zooms into the runtime and times the same turn,
+  // so the audience builds on the example they just watched (reference/morph.md, "Build on one example").
+  deck.scene("chat-turn.mjs", {
+    point: 2,
+    title: t("Inside the runtime, the same turn timed", "런타임 안에서 본 같은 턴"),
+    steps: [t("① Zoom in", "① 확대"), t("② Round 1", "② 첫 번째 호출"), t("③ Round 2", "③ 두 번째 호출")],
+    frames: [
+      t("We zoom into the runtime and lay the same turn out in time", "런타임 안으로 들어가 같은 턴을 시간 순으로 펼칩니다"),
+      t("In round 1 the model picks a tool, and the tool answers in half a second", "첫 번째 호출에서 모델이 도구를 고르고, 도구는 0.5초 만에 답합니다"),
+      t("In round 2 the model writes the answer, so two model calls fill most of the turn", "두 번째 호출에서 모델이 답변을 쓰므로, 한 턴의 대부분을 모델 호출 두 번이 차지합니다"),
+    ],
+    takeaway: t("The turn waits mostly on the model, not on the tools", "한 턴은 도구보다 모델을 기다리는 시간이 대부분입니다"),
+    source: t("Illustrative numbers for the turn above", "앞의 턴에 대한 예시 수치"),
+    range: [5, 7],
   });
   deck.slide({
     point: 2,

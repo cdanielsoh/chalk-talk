@@ -27,6 +27,34 @@ Two scenes that fail these, both from a real deck:
 
 `slides.mjs` warns when most matched pieces change in place and little moves ("reads like a slide swap"). The layout problems it can't see; check them in the storyboard.
 
+## Build on one example
+
+People understand a system fastest when one concrete case goes through it and every step adds one thing to what they have already seen. Plan the scenes around that case, not around the components: the audience then learns the system by watching one thing happen to it, and each new scene is a step further, not a fresh start.
+
+1. **Choose the example once.** At the storyline, pick one request, question or document, from a real run where the material has one, and write its values sheet: what comes in, what it touches, what comes out. Every scene draws from that sheet. Switch to another example only when a chapter has a real run of its own, and say so in that scene's first frame line ([narrative.md](narrative.md), "One running example").
+2. **Show the example before the machinery.** The first frame puts the input, and the outcome the audience should expect, on the stage. Every piece that comes after answers "what happens to this?".
+3. **One mechanism per frame, on the same example.** Frame 1 is the simplest path that works, or today's path. Each later frame adds one mechanism to the same stage, and the example visibly changes because of it: a chip moves into the box that handles it, a bar fills, a stamp lands. The frame line names the mechanism; the drawing shows what it did to the example.
+4. **Keep what has been learned on the stage.** A piece introduced in frame 2 holds in frame 3, dimmed if it's no longer the focus, instead of vanishing. The last frame is the whole picture, built in front of the audience. A piece leaves only when the story says it's gone.
+5. **Zoom in instead of starting over.** A deep dive into one component starts from the overview's last frame: the component's box grows into the stage, and the deep dive's frames build inside it, on the same example. Draw the overview and the deep dive in one spec and show them as two scenes with `range`, so the box keeps its name and Morph resizes it across the boundary. Zoom back out in a last frame when the next scene continues the overview.
+6. **One look per thing, deck-wide.** The example keeps its shape and colour in every scene and chart (the blue chip is always the prompt), and a recurring component keeps its place on the stage, so a later scene is recognisable at a glance.
+7. **Hand over between scenes.** A scene's last frame and the next scene's first show the example in the same state. After a section divider, which fades, the next scene's first frame line says where the example was left.
+8. **Before and after on the same example.** To show a fix, run the same example through the old path and then the new one, with the same pieces: only what the fix changes moves or changes its look.
+9. **Results on the same example.** The results slide after a scene marks the example's own value (its bar, its row), and its numbers are the ones the scene showed, so the chart connects to what the audience just watched.
+
+The worked example does this: [examples/chat-turn.mjs](../examples/chat-turn.mjs) traces one chat turn across the services in frames 1–4, then zooms into the runtime and times the same turn in frames 5–7, ending on the numbers the latency chart after it shows.
+
+```js
+// chat-turn.mjs: one spec, two scenes. The runtime part keeps its name, so Morph grows it from frame 4 to 5.
+export const options = { frames: 7 };
+export default function (d, kit) {
+  return kit.frame >= 4 ? inside(d, kit) : overview(d, kit);
+}
+
+// deck.mjs: each range gets its own title, steps and frame lines.
+deck.scene("chat-turn.mjs", { title: "One chat turn on AgentCore", steps, frames, range: [1, 4] });
+deck.scene("chat-turn.mjs", { title: "Inside the runtime, the same turn timed", steps, frames, range: [5, 7] });
+```
+
 ## The moves
 
 Pick the move from what the audience should understand, not from what looks lively. Every move in a scene should mean something.
@@ -42,6 +70,7 @@ Pick the move from what the audience should understand, not from what looks live
 | A new actor | **Enter** | Draw it from the frame where the story needs it. Prefer entering next to what it connects to. |
 | Where the audience is in a process | **Progress**: the step bar | `steps` on the scene; the frame's step is highlighted. Keep one step per frame. |
 | Results that build up | **Chart build-up** | Adjacent slides with the same chart name: the categories or series grow from slide to slide. Only adjacent slides animate. |
+| Detail inside one component | **Zoom** | The component's part grows into the stage in the next frame, and the detail is drawn inside it. Show the overview and the detail as two scenes of one spec with `range`. |
 
 A good scene uses three or four kinds of move and runs 2–6 frames. Start from a frame that already shows the stage, so the first change is the story's first step.
 
@@ -54,13 +83,13 @@ A good scene uses three or four kinds of move and runs 2–6 frames. Start from 
 - **A cover that crossfades shows what's under it.** A piece waiting under another (hidden) shows through halfway when the cover changes its look on the same transition. Keep the cover identical, and give its changing text a part of its own on top (the example's agent box holds while its state line crossfades).
 - **Keep the stacking order.** Morph takes the new slide's order at once, so two overlapping pieces that swap order make one jump over the other. Draw them in the same order in every frame.
 - **Arrows belong to a part.** An arrow drawn after `d.part("tools")` comes and goes with the tools. Put a connector in the part that appears last of the two it joins.
-- **Names are scoped by drawing.** Pictures are named `!!<spec>_<part>`, so two scenes can both have a `bench` without matching each other. To carry a piece across two scenes, draw both in one spec.
+- **Names are scoped by drawing.** Pictures are named `!!<spec>_<part>`, so two scenes can both have a `bench` without matching each other. To carry a piece across two scenes, draw both in one spec and give each scene its frames with `range`: the pieces keep their names, so Morph matches them across the boundary.
 - **Section dividers fade.** Use them between chapters so the motion stops. Any slide whose Morph would carry nothing over (no picture, chart or table on both slides) gets a fade too, unless its `transition` is set to `"morph"` explicitly.
 - **Two results slides can morph** when they draw the same spec with different `params`: the frame keeps its picture names and holds, and a chart with the same name animates to its new values.
 
 ## Checking
 
-1. Before drawing: the storyboard comment at the top of the scene spec, one line per frame and piece.
+1. Before drawing: the storyboard comment at the top of the scene spec, one line per frame and piece, and where the running example enters the scene and where it leaves it.
 2. After `draw.mjs`: every frame's PNG, and no layout warnings outside hidden parts.
 3. After `slides.mjs --motion`: the Morph summary matches the storyboard line by line, and each `motion/` picture shows clear paths.
 4. In PowerPoint: play the scene once at full speed.

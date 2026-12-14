@@ -11,8 +11,8 @@
 //
 //   export const options = { template: "corp.pptx", layouts: { content: "Title Only" }, eaFont: "Apple SD Gothic Neo" };
 //   export default function (deck, { t }) {
-//     deck.section("RLM");
-//     deck.scene("rlm.mjs", { title, steps: ["① …", "② …"], frames: ["what frame 1 shows", ...], takeaway });
+//     deck.section("Hybrid search");
+//     deck.scene("chat-turn.mjs", { title, steps: ["① …", "② …"], frames: ["what frame 1 shows", ...], takeaway });
 //   }
 //
 // A scene is a draw spec with options.frames, rendered once per frame on the 1920x1080 deck canvas.
@@ -195,8 +195,12 @@ async function build(input, flags) {
   // A spec drawn more than once with different params gets a file of its own per use; its pictures
   // keep the spec's name, so the same part on adjacent slides still morphs.
   const uses = {};
+  // A spec shown as several scenes (deck.scene with range) is drawn once.
+  const rendered = new Map();
   const render = async (file, params) => {
     const spec = at(file);
+    const key = JSON.stringify([spec, params ?? null]);
+    if (rendered.has(key)) return rendered.get(key);
     const opts = (await loadSpec(spec)).options ?? {};
     if ((opts.preset ?? "deck") !== "deck") throw new Error(`${file}: slide drawings use the deck preset (1920x1080 slide pixels)`);
     session ??= await openExcalidraw({ scale: settings("deck").scale });
@@ -210,6 +214,7 @@ async function build(input, flags) {
     };
     const frames = await renderSpec(session.page, spec, drawFlags);
     counts.layout += frames.reduce((a, f) => a + (f.warnings?.length ?? 0), 0);
+    rendered.set(key, { frames, opts });
     return { frames, opts };
   };
   const text = (s) => ({ takeaway: s.takeaway ?? null, limit: s.limit ?? null, source: s.source ?? null });
@@ -221,10 +226,20 @@ async function build(input, flags) {
       } else if (s.kind === "agenda") {
         plan.push({ kind: "agenda", title: s.title, transition: s.transition, items: agendaItems(deck.slides), ...extra(s) });
       } else if (s.kind === "scene") {
-        const { frames } = await render(s.spec, s.params);
-        if (frames[0].frame === null) throw new Error(`${s.spec}: a scene needs options.frames`);
+        const { frames: all } = await render(s.spec, s.params);
+        if (all[0].frame === null) throw new Error(`${s.spec}: a scene needs options.frames`);
+        // range: [first, last] shows only those frames (counted from 1), so one spec can run as two
+        // scenes with their own titles and steps, and its pieces morph across the boundary.
+        let frames = all;
+        if (s.range) {
+          const [a, b] = s.range;
+          if (!(Number.isInteger(a) && Number.isInteger(b) && a >= 1 && b >= a && b <= all.length)) {
+            throw new Error(`${s.spec}: range [${a}, ${b}] doesn't fit its ${all.length} frame(s); frames count from 1`);
+          }
+          frames = all.slice(a - 1, b);
+        }
         if (s.frames && s.frames.length !== frames.length) {
-          throw new Error(`${s.spec}: draws ${frames.length} frame(s), but the deck gives ${s.frames.length} frame line(s)`);
+          throw new Error(`${s.spec}: shows ${frames.length} frame(s)${s.range ? ` (range ${s.range.join("–")})` : ""}, but the deck gives ${s.frames.length} frame line(s)`);
         }
         const sceneId = plan.length;
         // The last frame's words in full (repeats included), then words only earlier frames show.
