@@ -150,7 +150,7 @@ async function story(input, flags) {
 const styleFiles = (dir) =>
   [
     path.join(PLUGIN_ROOT, "skills", "slides", "reference", "style.md"),
-    path.join(os.homedir(), ".config", "excalidraw-aws-arch", "style.md"),
+    path.join(os.homedir(), ".config", "chalk-talk", "style.md"),
     path.join(dir, "deck-style.md"),
   ].filter((f) => fs.existsSync(f));
 

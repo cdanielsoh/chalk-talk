@@ -11,7 +11,7 @@ Everything runs from the plugin's `bin/`:
 
 | Command | What it does |
 | --- | --- |
-| `node "<plugin-root>/bin/setup.mjs"` | Once per machine. Installs Excalidraw, Playwright's Chromium and the full AWS icon package into `~/.cache/excalidraw-aws-arch`. Run it whenever `draw.mjs` says a package is missing. `--icons` refreshes only the icon package. |
+| `node "<plugin-root>/bin/setup.mjs"` | Once per machine. Installs Excalidraw, Playwright's Chromium and the full AWS icon package into `~/.cache/chalk-talk`. Run it whenever `draw.mjs` says a package is missing. `--icons` refreshes only the icon package. |
 | `node "<plugin-root>/bin/icons.mjs" <query> ...` | Finds icon names (`lambda`, `s3`, `"load balancer"`, `nat`). |
 | `node "<plugin-root>/bin/draw.mjs" <spec.mjs> [--out DIR]` | Renders a spec to `<name>.excalidraw` and `<name>.png`, plus `<name>.parts/` when the spec uses parts, and prints lint warnings. |
 

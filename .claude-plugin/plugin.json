@@ -1,5 +1,5 @@
 {
-  "name": "excalidraw-aws-arch",
+  "name": "chalk-talk",
   "version": "0.2.0",
   "description": "Draw AWS architecture diagrams in hand-drawn Excalidraw style with the official AWS Architecture Icons, and build PowerPoint decks that explain with them: a storyline first, Morph scenes drawn frame by frame, native charts for results, in your own template.",
   "author": {

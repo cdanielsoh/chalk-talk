@@ -1,10 +1,10 @@
 {
-  "name": "excalidraw-aws-arch",
+  "name": "chalk-talk",
   "owner": { "name": "Chanho Soh" },
-  "metadata": { "description": "Local marketplace for the excalidraw-aws-arch plugin." },
+  "metadata": { "description": "Local marketplace for the chalk-talk plugin." },
   "plugins": [
     {
-      "name": "excalidraw-aws-arch",
+      "name": "chalk-talk",
       "source": "./",
       "description": "Draw AWS architecture diagrams in Excalidraw style with official AWS icons, and build Morph slide decks from them.",
       "version": "0.2.0"

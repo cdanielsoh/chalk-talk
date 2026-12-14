@@ -3,7 +3,7 @@
 The user's own style overrides this file. Read, in order, and let later files win:
 
 1. this file;
-2. `~/.config/excalidraw-aws-arch/style.md`, the user's personal style, kept outside any repo;
+2. `~/.config/chalk-talk/style.md`, the user's personal style, kept outside any repo;
 3. `deck-style.md` next to the deck spec, the style of one project or audience.
 
 Write new rules into the user's file, never here, and only after the user agrees. Learn them from `slides.mjs diff` (see the workflow in `SKILL.md`). A rule the story lint can check also gets a line in the file's `lint` block ([api.md](api.md#writing-rules)).

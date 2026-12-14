@@ -1,11 +1,11 @@
 {
-  "name": "excalidraw-aws-arch",
+  "name": "chalk-talk",
   "interface": {
-    "displayName": "Excalidraw AWS Architecture"
+    "displayName": "Chalk Talk"
   },
   "plugins": [
     {
-      "name": "excalidraw-aws-arch",
+      "name": "chalk-talk",
       "source": {
         "source": "local",
         "path": "./"

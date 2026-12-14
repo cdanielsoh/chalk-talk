@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One-time setup, into ~/.cache/excalidraw-aws-arch (or EXCALIDRAW_AWS_ARCH_HOME):
+// One-time setup, into ~/.cache/chalk-talk (or CHALK_TALK_HOME):
 //   1. the npm packages in the plugin's package.json (Excalidraw, esbuild, Playwright)
 //   2. Playwright's Chromium, in Playwright's usual cache (skipped when it is already there)
 //   3. the full AWS Architecture Icons package from https://aws.amazon.com/architecture/icons/,

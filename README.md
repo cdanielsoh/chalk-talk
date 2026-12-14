@@ -1,6 +1,6 @@
-# excalidraw-aws-arch
+# chalk-talk
 
-A plugin for Codex and Claude Code that draws AWS architecture diagrams in hand-drawn [Excalidraw](https://excalidraw.com) style, with the official [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/), and builds PowerPoint decks that explain with them through Morph transitions.
+A plugin for Codex and Claude Code for chalk talks: explaining a technical system by drawing it. It draws AWS architecture diagrams in hand-drawn [Excalidraw](https://excalidraw.com) style, with the official [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/), and builds PowerPoint decks that explain with them through Morph transitions.
 
 You describe the architecture. The agent then:
 
@@ -33,15 +33,15 @@ Requirements: Node.js 20 or later, `unzip`, and macOS or Linux. Building PowerPo
 From GitHub:
 
 ```bash
-codex plugin marketplace add cdanielsoh/excalidraw-aws-arch
-codex plugin add excalidraw-aws-arch@excalidraw-aws-arch
+codex plugin marketplace add cdanielsoh/chalk-talk
+codex plugin add chalk-talk@chalk-talk
 ```
 
 From a local clone, run these commands from the repository root:
 
 ```bash
 codex plugin marketplace add "$PWD"
-codex plugin add excalidraw-aws-arch@excalidraw-aws-arch
+codex plugin add chalk-talk@chalk-talk
 ```
 
 Start a new Codex chat after installation. Codex installs a cached copy of the plugin; reinstall after editing a local checkout, then start a new chat.
@@ -51,15 +51,15 @@ Start a new Codex chat after installation. Codex installs a cached copy of the p
 From GitHub:
 
 ```bash
-claude plugin marketplace add cdanielsoh/excalidraw-aws-arch
-claude plugin install excalidraw-aws-arch@excalidraw-aws-arch
+claude plugin marketplace add cdanielsoh/chalk-talk
+claude plugin install chalk-talk@chalk-talk
 ```
 
 From a local clone, as a skills-directory plugin. Edits take effect in the next session, with no reinstall:
 
 ```bash
-git clone https://github.com/cdanielsoh/excalidraw-aws-arch.git
-ln -s "$PWD/excalidraw-aws-arch" ~/.claude/skills/excalidraw-aws-arch
+git clone https://github.com/cdanielsoh/chalk-talk.git
+ln -s "$PWD/chalk-talk" ~/.claude/skills/chalk-talk
 ```
 
 ### Runtime setup
@@ -67,17 +67,17 @@ ln -s "$PWD/excalidraw-aws-arch" ~/.claude/skills/excalidraw-aws-arch
 The agent runs the one-time setup on first use if needed. You can also run it yourself from the repository root:
 
 ```bash
-node bin/setup.mjs        # npm packages, Chromium, AWS icon package -> ~/.cache/excalidraw-aws-arch
+node bin/setup.mjs        # npm packages, Chromium, AWS icon package -> ~/.cache/chalk-talk
 ```
 
-Setup installs everything under `~/.cache/excalidraw-aws-arch`, or under `EXCALIDRAW_AWS_ARCH_HOME` if you set it, so plugin updates don't wipe it. Run `node bin/setup.mjs --icons` to pick up a new AWS icon release.
+Setup installs everything under `~/.cache/chalk-talk`, or under `CHALK_TALK_HOME` if you set it, so plugin updates don't wipe it. Run `node bin/setup.mjs --icons` to pick up a new AWS icon release.
 
 ## Use
 
 Ask Codex or Claude Code for a diagram, for example *"Draw the architecture of this repo's CDK app for a slide"*.
 
-- **Codex:** select `excalidraw-aws-arch:draw` from the `$` skill picker, or include `$excalidraw-aws-arch:draw` in your prompt.
-- **Claude Code:** invoke `/excalidraw-aws-arch:draw`.
+- **Codex:** select `chalk-talk:draw` from the `$` skill picker, or include `$chalk-talk:draw` in your prompt.
+- **Claude Code:** invoke `/chalk-talk:draw`.
 
 The tools can also be run by hand:
 
@@ -107,7 +107,7 @@ See [`skills/draw/reference/api.md`](skills/draw/reference/api.md) for the API, 
 
 ### Decks
 
-Ask for a deck, for example *"Turn these benchmark results into a 20-minute deck for the platform team, in our template"*, or invoke `/excalidraw-aws-arch:slides` (Codex: `$excalidraw-aws-arch:slides`).
+Ask for a deck, for example *"Turn these benchmark results into a 20-minute deck for the platform team, in our template"*, or invoke `/chalk-talk:slides` (Codex: `$chalk-talk:slides`).
 
 ```bash
 node bin/slides.mjs outline deck.mjs                  # the story only: titles, steps, frame lines, takeaways
