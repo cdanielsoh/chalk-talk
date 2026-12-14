@@ -37,7 +37,7 @@ Paths in the spec are relative to the spec file.
 
 | Key | Default | |
 | --- | --- | --- |
-| `template` | none | A `.pptx` or `.potx`. Its slides are dropped; masters, layouts, theme and embedded fonts stay. Without one, python-pptx's blank deck is widened to 16:9. |
+| `template` | none | A `.pptx` or `.potx`, by path (relative to the spec) or by name: a file in the user's `~/.config/chalk-talk/templates/` (kept out of any repo, for company and customer templates), else in the plugin's `templates/`. `slides.mjs templates` lists both. Its slides are dropped; masters, layouts, theme and embedded fonts stay. Without one, python-pptx's blank deck is widened to 16:9. |
 | `layouts` | `{ content: "Title Only", section: "Section Header", cover: "Title Slide" }` | Layout names for each role: `content`, `section`, `cover`, `agenda` (default: the content layout) and `closing` (default: the section layout). List a template's with `slides.mjs layouts`. |
 | `eaFont` | none | The theme's East Asian font. Set it for Korean (`"Apple SD Gothic Neo"`, `"Malgun Gothic"`): many templates leave it empty. |
 | `locale` | `"en"` | The language `t(en, ko)` returns. `--locale` overrides it. |

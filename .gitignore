@@ -3,6 +3,11 @@ node_modules/
 skills/draw/examples/out/
 skills/slides/examples/out/
 __pycache__/
+# Decks stay out of the repo: they carry templates, fonts and material that may not be ours to publish.
+*.pptx
+*.potx
+!templates/*.pptx
+!templates/*.potx
 skills/slides/examples/*.excalidraw
 skills/slides/examples/*.png
 skills/slides/examples/*.parts/

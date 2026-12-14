@@ -6,6 +6,7 @@
 //   slides.mjs layouts <template.pptx> [--preview]   layout names and placeholders; --preview renders one slide per layout
 //   slides.mjs render <deck.pptx> [--dpi 100]   slide images and a contact sheet, via LibreOffice
 //   slides.mjs diff <generated.pptx> <edited.pptx>   what was changed by hand, to learn the house style
+//   slides.mjs templates   the templates options.template can name, from the user's folder and the plugin's
 //
 // A deck spec is an ES module (see skills/slides/reference/api.md):
 //
@@ -31,6 +32,33 @@ import { checkMotion, printTransitions, renderMotion, transitions } from "../lib
 import { STYLE, agendaItems, chartLines, drawingLint, fitFont, outline, parseRules, storyLint, tableCellWarnings, tableHeight, width } from "../lib/slides/story.mjs";
 
 const BUILD = path.join(PLUGIN_ROOT, "lib", "slides", "build.py");
+
+// options.template is a path (relative to the deck spec) or the name of a template in a templates
+// folder: the user's own (~/.config/chalk-talk/templates, outside any repo), then the plugin's.
+const TEMPLATE_DIRS = [path.join(os.homedir(), ".config", "chalk-talk", "templates"), path.join(PLUGIN_ROOT, "templates")];
+function resolveTemplate(name, dir) {
+  if (!name || name === "-") return null;
+  const direct = path.resolve(dir, name);
+  if (fs.existsSync(direct)) return direct;
+  if (!/[\\/]/.test(name)) {
+    for (const d of TEMPLATE_DIRS) {
+      for (const ext of ["", ".pptx", ".potx"]) {
+        const f = path.join(d, name + ext);
+        if (fs.existsSync(f) && fs.statSync(f).isFile()) return f;
+      }
+    }
+  }
+  throw new Error(`template "${name}": no such file, and no template of that name in ${TEMPLATE_DIRS.join(" or ")} (slides.mjs templates lists them)`);
+}
+
+function listTemplates() {
+  for (const d of TEMPLATE_DIRS) {
+    const files = fs.existsSync(d) ? fs.readdirSync(d).filter((f) => /\.(pptx|potx)$/i.test(f)) : [];
+    console.log(`${shown(d)}${files.length ? "" : "  (none)"}`);
+    for (const f of files) console.log(`  ${f.replace(/\.(pptx|potx)$/i, "")}`);
+  }
+}
+
 
 function python(args, capture = false) {
   if (!fs.existsSync(PYTHON)) {
@@ -128,7 +156,7 @@ function parseArgs(argv) {
     else if (a === "--motion") flags.motion = true;
     else if (a === "--blind") flags.blind = true;
     else if (a === "--preview") flags.preview = true;
-    else if (a === "--out" || a === "--locale" || a === "--dpi") flags[a.slice(2)] = argv[++i];
+    else if (["--out", "--locale", "--dpi"].includes(a)) flags[a.slice(2)] = argv[++i];
     else throw new Error(`unknown option ${a}`);
   }
   return { flags, inputs };
@@ -157,7 +185,7 @@ const styleFiles = (dir) =>
 // The template's title and text boxes per slide role, so the lint can check fit before building.
 function templateBoxes(o, dir) {
   if (!fs.existsSync(PYTHON)) return null;
-  const template = o.template ? path.resolve(dir, o.template) : "-";
+  const template = resolveTemplate(o.template, dir) ?? "-";
   try {
     return JSON.parse(python(["boxes", template, JSON.stringify(o.layouts ?? {}), String(o.master ?? 0)], true));
   } catch (e) {
@@ -306,7 +334,7 @@ async function build(input, flags) {
 
   fs.mkdirSync(work, { recursive: true });
   const planFile = path.join(work, "deck.json");
-  const doc = { out, template: at(o.template), master: o.master ?? 0, eaFont: o.eaFont ?? null, layouts: o.layouts ?? {}, style: o.style ?? {}, slideNumbers: o.slideNumbers ?? false, slides: plan };
+  const doc = { out, template: resolveTemplate(o.template, dir), master: o.master ?? 0, eaFont: o.eaFont ?? null, layouts: o.layouts ?? {}, style: o.style ?? {}, slideNumbers: o.slideNumbers ?? false, slides: plan };
   fs.writeFileSync(planFile, `${JSON.stringify(doc, null, 1)}\n`);
   python([planFile]);
   console.log(`  plan: ${shown(planFile)}`);
@@ -473,6 +501,7 @@ async function main() {
   }
   if (inputs[0] === "diff" && inputs.length === 3) return python(["diff", path.resolve(inputs[1]), path.resolve(inputs[2])]);
   if (inputs[0] === "render" && inputs.length === 2) return renderDeck(inputs[1], flags);
+  if (inputs[0] === "templates" && inputs.length === 1) return listTemplates();
   if (inputs[0] === "outline" && inputs.length === 2) {
     const st = await story(inputs[1], flags);
     console.log(outline(st.deck.slides, st.brief, { blind: !!flags.blind }));
@@ -480,7 +509,7 @@ async function main() {
     return;
   }
   if (inputs.length !== 1) {
-    console.error("usage: slides.mjs <deck.mjs> [--out FILE.pptx] [--locale ko] [--no-lint] [--motion]  |  outline <deck.mjs> [--blind]  |  layouts <template.pptx> [--preview]  |  render <deck.pptx> [--dpi 100]  |  diff <generated.pptx> <edited.pptx>");
+    console.error("usage: slides.mjs <deck.mjs> [--out FILE.pptx] [--locale ko] [--no-lint] [--motion]  |  outline <deck.mjs> [--blind]  |  layouts <template.pptx> [--preview]  |  render <deck.pptx> [--dpi 100]  |  diff <generated.pptx> <edited.pptx>  |  templates");
     process.exit(1);
   }
   await build(inputs[0], flags);

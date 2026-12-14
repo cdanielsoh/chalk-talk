@@ -109,10 +109,15 @@ See [`skills/draw/reference/api.md`](skills/draw/reference/api.md) for the API, 
 
 Ask for a deck, for example *"Turn these benchmark results into a 20-minute deck for the platform team, in our template"*, or invoke `/chalk-talk:slides` (Codex: `$chalk-talk:slides`).
 
+![A Morph scene built with the slides skill: an improvement loop assembled around a running agent, one step per frame](docs/slides-preview.gif)
+
+*A Morph scene the slides skill built for a public talk, "AgentOps on Amazon Bedrock AgentCore", moved onto a blank template. The improvement loop is assembled around an agent that's already running, one step per frame, and the last frame shows the loop closing. GitHub can't play PowerPoint, so this GIF approximates Morph: pictures glide by name, and text crossfades.*
+
 ```bash
 node bin/slides.mjs outline deck.mjs                  # the story only: titles, steps, frame lines, takeaways
 node bin/slides.mjs deck.mjs --motion                 # render, check every Morph transition, write the .pptx
 node bin/slides.mjs layouts corp-template.pptx        # layout names for options.layouts
+node bin/slides.mjs templates                         # templates options.template can name
 node bin/slides.mjs diff generated.pptx edited.pptx   # what you changed by hand
 ```
 
@@ -132,6 +137,8 @@ export default function (deck, { t }) {
 }
 ```
 
+`options.template` takes a path, or the name of a template in a templates folder: your own in `~/.config/chalk-talk/templates/`, kept out of any repo (a company template, say), then the plugin's [`templates/`](templates/). Without one, the deck uses a blank 16:9 template.
+
 See [`skills/slides/SKILL.md`](skills/slides/SKILL.md) for the workflow, [`skills/slides/reference/`](skills/slides/reference/) for the deck API, the Morph moves, the story and the default style, and [`skills/slides/examples/`](skills/slides/examples/) for a complete deck.
 
 ## Layout
@@ -143,6 +150,8 @@ See [`skills/slides/SKILL.md`](skills/slides/SKILL.md) for the workflow, [`skill
 | `.claude-plugin/` | Claude Code plugin manifest and a one-plugin marketplace |
 | `skills/draw/` | Shared skill: `SKILL.md` (workflow and conventions), the API reference and the example |
 | `skills/slides/` | The deck skill: `SKILL.md`, references (deck API, Morph moves, story, style) and an example deck |
+| `templates/` | PowerPoint templates that can ship publicly, by name for `options.template` |
+| `docs/` | The README's preview images |
 | `assets/` | Plugin icon for the Codex plugin browser |
 | `bin/` | `setup.mjs`, `draw.mjs`, `icons.mjs`, `slides.mjs` |
 | `lib/` | `diagram.mjs` (layout DSL), `render.mjs` (spec to PNG and parts), `browser-entry.js` (runs in headless Chromium), `harness.mjs`, `lint.mjs`, `icons.mjs`, `home.mjs`; `slides/`: `build.py` (python-pptx deck writer and diff), `story.mjs` (outline and story lint), `motion.mjs` (Morph summary and previews) |
