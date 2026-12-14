@@ -1,26 +1,38 @@
 # chalk-talk
 
-A plugin for Codex and Claude Code for chalk talks: explaining a technical system by drawing it. It draws AWS architecture diagrams in hand-drawn [Excalidraw](https://excalidraw.com) style, with the official [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/), and builds PowerPoint decks that explain with them through Morph transitions.
+A plugin for Codex and Claude Code for chalk talks: explaining a technical system by drawing it. It builds PowerPoint decks whose scenes build up with Morph transitions, and draws AWS architecture diagrams in hand-drawn [Excalidraw](https://excalidraw.com) style with the official [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/).
 
-You describe the architecture. The agent then:
+![A Morph scene built with the slides skill: an improvement loop assembled around a running agent, one step per frame](docs/slides-preview.gif)
 
-1. writes a short layout script;
-2. renders it to an editable `.excalidraw` file and a PNG (SVG if you ask);
-3. checks the layout for overlaps and crossing arrows;
-4. looks at the image and iterates until it's clean.
+*A Morph scene the slides skill built for a public talk, "AgentOps on Amazon Bedrock AgentCore", moved onto a blank template. The improvement loop is assembled around an agent that's already running, one step per frame, and the last frame shows the loop closing. GitHub can't play PowerPoint, so this GIF approximates Morph: pictures glide by name, and text crossfades.*
+
+## Two skills
+
+### Decks (`slides`)
+
+You give the agent your material (results, design docs, code, an earlier deck) and say who the deck is for. The agent then:
+
+1. writes the storyline first: the argument, each slide's title and takeaway, and one running example. You review that outline before anything is drawn;
+2. checks every number against your material, and reads the wording as a native speaker would say it;
+3. draws each mechanism as a Morph scene on that running example, one change per frame: pieces hold, move, change state, enter and leave, and a deep dive zooms into the overview instead of starting over;
+4. puts results in native PowerPoint charts and tables, so the numbers stay editable;
+5. writes the slides into your template, with no speaker notes: everything the audience needs is on the slide;
+6. checks the build: every Morph transition, text that fits its box, drawings that fill the slide.
+
+When you come back with the deck you actually presented, a diff against the generated one turns your hand edits into style rules for the next deck.
+
+### Diagrams (`draw`)
+
+You describe the architecture. The agent writes a short layout script, renders it to an editable `.excalidraw` file and a PNG (SVG if you ask), checks the layout for overlaps and crossing arrows, and looks at the image until it's clean. Every deck scene is drawn the same way.
 
 ![Example: a chat agent on Amazon Bedrock AgentCore](docs/preview.png)
-
-## What you get
 
 - **Real Excalidraw output.** The diagrams are rendered by the Excalidraw library itself, so the `.excalidraw` files open and edit on excalidraw.com. Text is measured with the real fonts, which keeps centred labels exact in English and Korean.
 - **AWS toolkit conventions.** The diagrams follow the AWS Architecture Icons PowerPoint toolkit:
   - group boxes for AWS Cloud, Region, VPC, subnets and service groups, coloured by service category;
   - service names under the icons;
   - blue arrows for the main flow and grey dashed arrows for secondary flows.
-- **Slides.** The `deck` preset uses a 1920×1080 canvas that maps 1:1 to slide pixels and renders transparent 3× PNGs. `d.part()` splits a diagram into build steps. Each step renders separately, with its offset recorded in a manifest, for PowerPoint Morph builds.
-- **Decks** (the `slides` skill). The agent writes the storyline first and shows you the outline. It then draws each concept as a Morph scene, one drawing per frame, where pieces hold, move, change state, enter and leave. Results go in native charts. The slides are written into your own PowerPoint template, with no speaker notes: everything the audience needs is on the slide. A diff of the generated deck against the one you presented turns your hand edits into style rules.
-- **Docs.** The `doc` preset renders in Excalifont on a white background.
+- **Slides and docs.** The `deck` preset uses a 1920×1080 canvas that maps 1:1 to slide pixels and renders transparent 3× PNGs; `d.part()` splits a diagram into build steps for Morph. The `doc` preset renders in Excalifont on a white background.
 - **Two locales from one layout.** Write labels as `t("English", "한국어")`.
 - **Other generators.** Excalidraw skeleton JSON written by scripts in other languages renders with the same command: either `{pad, components, files}` or a bare element array.
 
@@ -67,14 +79,62 @@ ln -s "$PWD/chalk-talk" ~/.claude/skills/chalk-talk
 The agent runs the one-time setup on first use if needed. You can also run it yourself from the repository root:
 
 ```bash
-node bin/setup.mjs        # npm packages, Chromium, AWS icon package -> ~/.cache/chalk-talk
+node bin/setup.mjs        # npm packages, Chromium, AWS icon package, python-pptx -> ~/.cache/chalk-talk
 ```
 
 Setup installs everything under `~/.cache/chalk-talk`, or under `CHALK_TALK_HOME` if you set it, so plugin updates don't wipe it. Run `node bin/setup.mjs --icons` to pick up a new AWS icon release.
 
 ## Use
 
-Ask Codex or Claude Code for a diagram, for example *"Draw the architecture of this repo's CDK app for a slide"*.
+### Decks
+
+Ask for a deck, for example *"Turn these benchmark results into a 20-minute deck for the platform team, in our template"*, or invoke `/chalk-talk:slides` (Codex: `$chalk-talk:slides`).
+
+The tools can also be run by hand:
+
+```bash
+node bin/slides.mjs outline deck.mjs                  # the story only: titles, steps, frame lines, takeaways
+node bin/slides.mjs deck.mjs --motion                 # render, check every Morph transition, write the .pptx
+node bin/slides.mjs render out/deck.pptx              # slide images and a contact sheet
+node bin/slides.mjs templates                         # templates options.template can name
+node bin/slides.mjs layouts corp-template.pptx        # layout names for options.layouts
+node bin/slides.mjs diff generated.pptx edited.pptx   # what you changed by hand
+```
+
+A deck spec lists the slides. A scene is a draw spec with `options.frames`, and each `d.part()` in it becomes a picture that Morph matches from frame to frame. Adapted from the example deck: one spec shown as two scenes, so the second zooms into the first.
+
+```js
+export const options = { template: "acme-2026", out: "out/agentcore-turn.{locale}.pptx", eaFont: "Apple SD Gothic Neo" };
+
+export default function (deck, { t }) {
+  deck.cover(t("Chat agents on AgentCore", "AgentCore 위의 채팅 에이전트"));
+  deck.section(t("How a chat turn runs", "채팅 한 턴이 도는 방식"));
+  deck.scene("chat-turn.mjs", {
+    title: t("One chat turn on AgentCore", "AgentCore에서의 채팅 한 턴"),
+    steps: ["① Request", "② Reason", "③ Act", "④ Answer"],
+    frames: ["The prompt comes in through API Gateway and Lambda", "…", "…", "…"],
+    takeaway: t("The runtime holds the loop, and tools and memory are services it calls", "런타임은 루프만 맡고, 도구와 메모리는 호출하는 서비스입니다"),
+    range: [1, 4],
+  });
+  deck.scene("chat-turn.mjs", {
+    title: t("Inside the runtime, the same turn timed", "런타임 안에서 본 같은 턴"),
+    steps: ["① Zoom in", "② Round 1", "③ Round 2"],
+    frames: ["We zoom into the runtime and lay the same turn out in time", "…", "…"],
+    takeaway: t("The turn waits mostly on the model, not on the tools", "한 턴은 도구보다 모델을 기다리는 시간이 대부분입니다"),
+    range: [5, 7],
+  });
+  deck.slide({ title: t("Most of a turn is the model call", "한 턴의 대부분은 모델 호출입니다"), draw: "latency.mjs", charts: [/* a native chart in the drawing's slot */] });
+  deck.closing(t("Thank you", "감사합니다"));
+}
+```
+
+`options.template` takes a path, or the name of a template in a templates folder: your own in `~/.config/chalk-talk/templates/`, kept out of any repo (a company template, say), then the plugin's [`templates/`](templates/). Without one, the deck uses a blank 16:9 template.
+
+See [`skills/slides/SKILL.md`](skills/slides/SKILL.md) for the workflow, [`skills/slides/reference/`](skills/slides/reference/) for the deck API, the Morph moves, the story and the default style, and [`skills/slides/examples/`](skills/slides/examples/) for the complete example deck.
+
+### Diagrams
+
+Ask for a diagram, for example *"Draw the architecture of this repo's CDK app for a slide"*.
 
 - **Codex:** select `chalk-talk:draw` from the `$` skill picker, or include `$chalk-talk:draw` in your prompt.
 - **Claude Code:** invoke `/chalk-talk:draw`.
@@ -104,42 +164,6 @@ export default function (d, { t }) {
 ```
 
 See [`skills/draw/reference/api.md`](skills/draw/reference/api.md) for the API, and [`skills/draw/examples/agent-on-agentcore.mjs`](skills/draw/examples/agent-on-agentcore.mjs) for the full example above.
-
-### Decks
-
-Ask for a deck, for example *"Turn these benchmark results into a 20-minute deck for the platform team, in our template"*, or invoke `/chalk-talk:slides` (Codex: `$chalk-talk:slides`).
-
-![A Morph scene built with the slides skill: an improvement loop assembled around a running agent, one step per frame](docs/slides-preview.gif)
-
-*A Morph scene the slides skill built for a public talk, "AgentOps on Amazon Bedrock AgentCore", moved onto a blank template. The improvement loop is assembled around an agent that's already running, one step per frame, and the last frame shows the loop closing. GitHub can't play PowerPoint, so this GIF approximates Morph: pictures glide by name, and text crossfades.*
-
-```bash
-node bin/slides.mjs outline deck.mjs                  # the story only: titles, steps, frame lines, takeaways
-node bin/slides.mjs deck.mjs --motion                 # render, check every Morph transition, write the .pptx
-node bin/slides.mjs layouts corp-template.pptx        # layout names for options.layouts
-node bin/slides.mjs templates                         # templates options.template can name
-node bin/slides.mjs diff generated.pptx edited.pptx   # what you changed by hand
-```
-
-A deck spec lists the slides; a scene is a draw spec with `options.frames`, and each `d.part()` in it becomes a picture that Morph matches from frame to frame:
-
-```js
-export const options = { template: "corp-template.pptx", eaFont: "Apple SD Gothic Neo" };
-
-export default function (deck, { t }) {
-  deck.section(t("How a chat turn runs", "채팅 한 턴이 도는 방식"));
-  deck.scene("chat-turn.mjs", {
-    title: t("One chat turn on AgentCore", "AgentCore에서의 채팅 한 턴"),
-    steps: ["① Request", "② Reason", "③ Act", "④ Answer"],
-    frames: ["The prompt comes in", "The agent reasons with the model", "It calls a tool", "The answer goes back"],
-    takeaway: t("The runtime holds the loop; tools and memory are services it calls", "런타임은 루프만 맡고, 도구와 메모리는 호출하는 서비스입니다"),
-  });
-}
-```
-
-`options.template` takes a path, or the name of a template in a templates folder: your own in `~/.config/chalk-talk/templates/`, kept out of any repo (a company template, say), then the plugin's [`templates/`](templates/). Without one, the deck uses a blank 16:9 template.
-
-See [`skills/slides/SKILL.md`](skills/slides/SKILL.md) for the workflow, [`skills/slides/reference/`](skills/slides/reference/) for the deck API, the Morph moves, the story and the default style, and [`skills/slides/examples/`](skills/slides/examples/) for a complete deck.
 
 ## Layout
 

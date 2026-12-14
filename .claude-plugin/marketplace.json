@@ -6,7 +6,7 @@
     {
       "name": "chalk-talk",
       "source": "./",
-      "description": "Draw AWS architecture diagrams in Excalidraw style with official AWS icons, and build Morph slide decks from them.",
+      "description": "Morph decks and hand-drawn AWS architecture diagrams, from one storyline.",
       "version": "0.2.0"
     }
   ]
